@@ -35,14 +35,15 @@ YACut-plugin/
 ├── .codebuddy-plugin/plugin.json            # Tencent WorkBuddy / CodeBuddy manifest
 ├── .agents/plugins/marketplace.json         # Local / team OpenAI Codex & portable catalog
 ├── assets/logo.svg                          # 128x128 square SVG icon
-├── rules/AGENTS.md                          # Always-on lightweight safety guardrails (stub)
+├── rules/AGENTS.md                          # Always-on lightweight safety guardrails
 ├── skills/
 │   └── yacut-editor/
-│       ├── SKILL.md                         # Core Agent Skill (agentskills.io stub)
+│       ├── SKILL.md                         # Core Agent Skill (7-step perception -> planning -> draft -> verify -> export)
 │       └── references/
-│           ├── draft-v1-cheat-sheet.md      # Draft v1 schema & coordinates (TODO)
-│           ├── presets-and-effects.md       # 5 Workflows, 17 Presets & .yafx index (TODO)
-│           └── recipes.md                   # Copy-pasteable editing recipes (TODO)
+│           ├── editorial-craft.md           # Aspect-ratio integrity, editorial restraint & visual veto gates
+│           ├── draft-v1-cheat-sheet.md      # Draft v1 schema, L1/L2/L3, coordinates & validation error fixes
+│           ├── presets-and-effects.md       # 5 Workflows, 17 Presets, preflight rules & .yafx index
+│           └── recipes.md                   # 5 validated Edit Script + Draft v1 recipes
 ├── examples/
 │   └── README.md                            # Reproducible reviewer test cases (TODO)
 └── scripts/
@@ -54,11 +55,11 @@ YACut-plugin/
 ## Content & Implementation Checklist (TODO)
 
 ### 1. Core Skill & References (`skills/yacut-editor/`)
-- [ ] **`SKILL.md` 完整编写**：完善 6 步标准剪辑闭环（`doctor/presets` → `probe`/`audio analyze`/`inspect-video` → `draft.json` → `validate --json` → Contact Sheet 视觉自检 → `export --json`）、未安装 `yacut` 引导与完整避坑清单（当前为 Stub）。
-- [ ] **`references/draft-v1-cheat-sheet.md`**：提炼 Draft v1 Schema 速查表（资产类型、相对 POSIX 路径、三套时间坐标系、L1/L2/L3 边界、富文本 `spans`/`animators`/局部 `.yafx`、`validate` 错误码速查）（未完成）。
-- [ ] **`references/presets-and-effects.md`**：补全 5 档 Workflow Preset、17 档 Export Preset、Preflight 兼容矩阵与官方内置 `.yafx` 特效/转场参数表（未完成）。
-- [ ] **`references/recipes.md`**：编写并实测通过 `yacut validate` 的 5+ 高频剪辑 Recipe（口播去气口粗剪、9:16 花字+局部霓虹+SRT 竖屏短视频、卡点转场混剪、Log IDT 调色、透明视频导出）（未完成）。
-- [ ] **`rules/AGENTS.md`**：精简并定稿常驻安全护栏规则（未完成）。
+- [x] **`SKILL.md` & `references/editorial-craft.md` 完整编写**：完善 7 步标准剪辑闭环与反 AI 塑料感审美护栏（画幅错配三段式构图与缩放上限、克制转场/配色、素材冲突诚实反馈、主体可读性一票否决）。
+- [x] **`references/draft-v1-cheat-sheet.md`**：提炼 Draft v1 Schema 速查表（资产类型、相对 POSIX 路径、三套时间坐标系、L1/L2/L3 边界、富文本 `spans`/局部 `.yafx`、`validate` 错误码速查）。
+- [x] **`references/presets-and-effects.md`**：补全 5 档 Workflow Preset、17 档 Export Preset、Preflight 兼容矩阵与 5 个官方内置 `.yafx` 特效/转场参数表。
+- [x] **`references/recipes.md`**：编写并实测通过 `yacut validate --json`（0 error / 0 warning）的 5 套高频剪辑 Recipe（口播去气口粗剪、9:16 竖屏花字+局部霓虹+SRT、卡点转场混剪、Log IDT 调色、透明视频导出），均附 Edit Script 对照。
+- [x] **`rules/AGENTS.md`**：精简并定稿常驻安全与工作流护栏规则。
 - [ ] **（后续联动 `YACut-cli` P0-2）实时内联 Shader 创作流**：接入 `inline_effect`（GLSL 450 运行时编译）与 `yacut effect check` / `yacut effect pack` 指导（未完成）。
 
 ### 2. Prerequisites, Testing & Packaging

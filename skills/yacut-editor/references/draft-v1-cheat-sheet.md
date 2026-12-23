@@ -1,11 +1,160 @@
-# Draft v1 Schema Cheat Sheet (TODO)
+# YACut Draft v1 Cheat Sheet
 
-> **Status**: TODO — distill `docs/draft_v1_schema_guide.md` and `docs/schema/draft.v1.schema.json` from `YACut-cli` into a compact, token-efficient reference for AI agents.
+Quick reference for authoring and repairing YACut Draft v1 JSON. Aligned with `draft.v1.schema.json` and `yacut validate --json`.
 
-## Planned Sections
-- [ ] Top-level structure (`version`, `canvas`, `assets`, `tracks`, `params`)
-- [ ] Asset kinds (`video`/`audio`/`image`/`font`/`subtitle`/`.yafx`/`.cube` IDT/`color_override`)
-- [ ] Track & clip schemas (`video`, `audio`, `image`, `text`, `subtitle` + `transitions[]` + `effects[]`)
-- [ ] Coordinate systems & keyframe easing (`AnimTrack`, Bezier handles, clip-local ms vs effect `[0, 1]`)
-- [ ] Rich text `text_style` (`spans[]`, `animators[]`, partial-span `.yafx` stacking)
-- [ ] Common `yacut validate --json` error codes & one-line repairs
+---
+
+## 1. L3 / L2 / L1 Hot-Reload Layers
+
+| Layer | JSON Section | Runtime Cost | What Belongs Here |
+| :---: | :--- | :--- | :--- |
+| **L3** | `canvas`, `assets` | 10–100 ms (re-open files / bake IDT LUT) | Canvas dimensions, asset paths, `idt` 3D LUTs, `color_override`, fonts, external subtitles |
+| **L2** | `tracks[]` (`clips[]`, `effects[]`, `transitions[]`) | 0.1–1 ms (recompile timeline, keep warm decoders) | Cut points, `speed`, `reversed`, `preserve_pitch`, `has_audio`, adding/removing `.yafx` effects & transitions |
+| **L1** | `params` (`tracks`, `clips`, `effects`) | < 0.05 ms (atomic hot update) | `x`/`y`/`scale`/`rotation`/`opacity`/`crop_*`/`flip_*`/`blend_mode`, `volume`/`mute`/`fade_in`/`fade_out`, `text_style`, `bypass`, effect `args`, keyframes |
+
+> When iterating on look, framing, volume, or animation after the initial draft, patch **only L1 `params`**. Setting a `params` field to `null` resets it to its default.
+
+---
+
+## 2. Top-Level Structure & Canvas
+
+```json
+{
+  "version": 1,
+  "canvas": { "width": 1920, "height": 1080 },
+  "assets": {},
+  "tracks": [],
+  "params": {}
+}
+```
+
+- **`canvas`** (required, L3) — two forms (explicit pixels take precedence if both present):
+  - Explicit pixels: `{ "width": 1920, "height": 1080 }` (positive integers; even dimensions recommended).
+  - Semantic preset: `{ "preset": "1080p", "aspect": "9:16" }`.
+    - Valid `preset`: `"480p"`, `"720p"`, `"1080p"`, `"1440p"` (`"2k"`), `"2160p"` (`"4k"`).
+    - Valid `aspect`: `"W:H"` positive ratio string (default `"16:9"`, e.g. `"9:16"`, `"1:1"`, `"4:3"`, `"2.39:1"`).
+
+---
+
+## 3. Assets (`assets.<asset_id>`)
+
+Values may be a **relative POSIX path string** shorthand (`"a1": "media/clip.mp4"`) or an **object**:
+
+| Field | Type | Default | Allowed Values / Notes |
+| :--- | :--- | :--- | :--- |
+| `path` | `string` (required) | — | Relative POSIX path from `--resource-root`. **No leading `/`, no `\`, no drive letters (`C:`)**. `../` allowed. |
+| `kind` | `string` | `"media"` | `"media"`, `"font"`, `"subtitle"` |
+| `font_family` | `string` | `null` | Optional logical family name (`kind: "font"`) |
+| `face_index` | `integer` | `0` | Sub-face index inside `.ttc`/`.otc` (`kind: "font"`) |
+| `license_ack` | `boolean` | `false` | Acknowledge commercial font license (`kind: "font"`, suppresses `font_license_warning`) |
+| `language` | `string` | `null` | BCP-47 tag (e.g. `"en"`, `"zh-Hans"`, `"ja"`) for `kind: "subtitle"` |
+| `idt` | `object` | `null` | `{ "lut": "luts/x.cube", "output_transfer": "...", "output_primaries": "..." }` |
+| `color_override` | `object` | `null` | `{ "primaries": "...", "transfer": "...", "matrix": "...", "range": "..." }` |
+
+Color tag enums:
+- `primaries` / `output_primaries`: `"bt709"`, `"rec709"`, `"bt601"`, `"display_p3"`, `"p3"`, `"bt2020"`, `"rec2020"`, `"aces_ap0"`, `"aces_ap1"`, `"acescg"`
+- `transfer` / `output_transfer`: `"linear"`, `"bt709"`, `"rec709"`, `"bt1886"`, `"sdr"`, `"srgb"`, `"pq"`, `"hlg"`
+- `matrix`: `"bt709"`, `"rec709"`, `"bt601"`, `"bt2020"`, `"bt2020_ncl"`, `"identity"`, `"rgb"`
+- `range`: `"limited"` (`"tv"`, `"video"`), `"full"` (`"pc"`)
+
+---
+
+## 4. Tracks, Clips & Transitions (`tracks[]`)
+
+Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer`).
+
+### Track Fields
+- `id` (required, unique across draft)
+- `kind` (required): `"video"`, `"audio"`, or `"subtitle"`
+- `clips`: `array<Clip>` (default `[]`)
+- `transitions`: `array<Transition>` (`video` tracks only)
+- Subtitle-track optional fields: `asset` (references `kind: "subtitle"` asset), `language`, `default`, `forced`, `sdh`, `offset_ms`, `source_in_ms`
+
+### Clip Fields
+| Field | Required For | Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | All | — | Unique within track (recommended unique across draft) |
+| `type` | All | — | `video` track: `"video"` \| `"image"` \| `"text"`; `audio` track: `"audio"`; `subtitle` track: `"text"` |
+| `asset` | `video`, `audio`, `image` | omit on `text` | Must match a key in top-level `assets{}` |
+| `layer` | No | track index (`0` for audio) | Compositing z-order (`uint32`) |
+| `timeline` | All | — | `{ "start": int >= 0, "end": int > start }` — half-open `[start, end)` in **timeline ms** |
+| `source` | `video`, `audio` | omit on `image`/`text` | `{ "in": int >= 0 }` — **omit `source.out`**; end is auto-derived as `in + (end - start) * speed` |
+| `speed` | No | `1.0` | `> 0.0` (recommended `[0.25, 4.0]`; outside emits warning) |
+| `reversed` | No | `false` | Reverse playback (`video`/`audio`) |
+| `preserve_pitch` | No | `true` | WSOLA pitch preservation when `speed != 1.0` |
+| `has_audio` | No | `true` | `video` clips only; set `false` to mute embedded audio (e.g., B-roll) |
+| `text`, `font_asset`, `font_family`, `words[]` | `text` clips | — | Text content & font binding |
+| `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
+
+### Transition Fields (`video` tracks only)
+| Field | Required | Default | Notes |
+| :--- | :---: | :--- | :--- |
+| `id` | Yes | — | Unique transition ID (bind args in `params.effects[id]`) |
+| `from_clip`, `to_clip` | Yes | — | Same-track clip IDs; must be adjacent (`from.end == to.start`) and `from_clip != to_clip` |
+| `duration` | Yes | — | Overlap duration in ms (`>= 1`) |
+| `asset` | No | `"cross_dissolve"` | Key in `assets{}`, logical `package_id`, or `"cross_dissolve"` |
+| `layout` | No | `"handle"` | `"handle"` (borrows source handle, total duration unchanged) or `"ripple"` (shifts subsequent clips left) |
+| `alignment` | No | `0.5` | Cut-point ratio `[0.0, 1.0]` inside transition window (`handle` mode) |
+| `overflow` | No | `"freeze_edge"` | `"freeze_edge"` \| `"transparent"` \| `"loop"` when handle exceeds source bounds |
+
+---
+
+## 5. Hot-Reload Parameters (`params`)
+
+### `params.tracks.<track_id>`
+- `volume` (`AnimDouble`, default `1.0`, `>= 0.0`), `mute` (`bool`, default `false`)
+- Subtitle tracks: `text_style`, `subtitle_position` (`anchor_preset`, `margin_x`, `margin_y`, `offset_x`, `offset_y`)
+
+### `params.clips.<track_id/clip_id | clip_id>`
+Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, and `video`-track `text` clips:
+- **Geometry**: `x`, `y` (normalized canvas offset), `scale` (uniform shorthand), `scale_x`, `scale_y`, `rotation` (clockwise degrees), `anchor_x`, `anchor_y` (default `0.5`), `flip_x`, `flip_y` (`bool`).
+  - **Center-zoom / 16:9-to-9:16 cover math on `video`/`image` clips**: When scaling a video/image clip by `scale > 1.0`, compensate translation by `x = -(scale - 1.0) * 0.5` and `y = -(scale - 1.0) * 0.5` to keep the frame centered (otherwise scaling expands toward bottom-right and can push the image off-screen at `scale >= 3.0`). On `text` clips, `x: 0.0, y: 0.0` is canvas center.
+- **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`)
+- **Audio** (non-`image`): `volume` (`>= 0.0`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
+- **Text (`text` clips)**: `text_style` (`font_asset`, `font_size`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_radius`, `background_padding_x/y`, `align`, `line_height`, `spans[]`, `animators[]`). Colors use `#RRGGBBAA` hex strings.
+
+### `params.effects.<effect_id | transition_id>`
+- `bypass` (`bool`, default `false`)
+- `args`: map of parameter name → `AnimValue` (setting a key to `null` removes it)
+
+---
+
+## 6. Three Coordinate Systems & Keyframe Syntax
+
+| Target | Keyframe `t` Unit | Example Range |
+| :--- | :--- | :--- |
+| `tracks[].clips[].timeline.{start, end}` | **Timeline integer ms** | `0` to `30000` |
+| `params.clips.*` & `params.tracks.*` & clip `params.effects.*` | **Clip-local ms** (`0` = clip start) | `0` to `clip_duration_ms` |
+| Transition `params.effects.<transition_id>.args.*` | **Normalized progress `[0.0, 1.0]`** | `0.0` to `1.0` |
+
+- **`AnimDouble`**: either a plain number (`0.85`) or `{ "keyframes": [ { "t": 0, "v": 0.0, "easing": "ease_out" }, { "t": 500, "v": 1.0 } ] }`.
+- **`AnimValue`** (effect `args`): plain literal (`number`/`bool`/`string`/`[r,g,b,a]`) or `{ "type": "<type>", "value": ... }` / `{ "type": "<type>", "keyframes": [...] }`.
+  - Valid `type`: `"f64"`, `"i64"`, `"bignumber"`, `"bool"`, `"vec2"`, `"vec3"`, `"vec4"`, `"rgba"`, `"string"`.
+- **Easing (`easing` / `interp`, default `"linear"`)**: `"linear"`, `"hold"`, `"ease_in"`, `"ease_out"`, `"ease_in_out"`, `"bezier"` (with `"ease": [x1, y1, x2, y2]`), `"handles"` (with `"in_handle"`/`"out_handle": [dt, dv]`).
+- Timestamps `t` must be **monotonically non-decreasing**.
+
+---
+
+## 7. Validation Error Codes & Fixes
+
+| Code | Severity | Cause | Fix |
+| :--- | :---: | :--- | :--- |
+| `JSON_SYNTAX_ERROR` | error | Malformed JSON | Fix syntax at reported byte offset |
+| `MISSING_CANVAS` / `MISSING_CANVAS_SIZE` | error | Missing `canvas` or dimensions/preset | Add `{"width": 1920, "height": 1080}` or `{"preset": "1080p", "aspect": "16:9"}` |
+| `INVALID_CANVAS_DIMENSION` | error | Non-positive or out-of-range pixel size | Use positive even integers |
+| `INVALID_CANVAS_PRESET` / `INVALID_CANVAS_ASPECT` | error | Unknown preset or malformed aspect | Use `480p`/`720p`/`1080p`/`1440p`/`2160p` and `"W:H"` |
+| `DUPLICATE_TRACK_ID` / `DUPLICATE_CLIP_ID` | error | Duplicate ID | Assign unique IDs |
+| `INVALID_CLIP_TYPE` | error | Clip `type` incompatible with track `kind` | `video`→`video/image/text`; `audio`→`audio`; `subtitle`→`text` |
+| `DANGLING_ASSET_REF` | error | `clip.asset` not declared in `assets{}` | Add key to `assets{}` or fix reference |
+| `INVALID_ASSET_PATH` | error | Absolute path, `\`, or drive letter | Convert to relative POSIX path from `--resource-root` |
+| `ASSET_FILE_NOT_FOUND` | error | File missing on disk | Verify `--resource-root` and relative path spelling |
+| `INVALID_TIMELINE_START` / `INVALID_TIMELINE_END` | error | `start < 0` or `end <= start` | Ensure `0 <= start < end` (integer ms) |
+| `INVALID_SOURCE_IN` | error | Missing or negative `source.in` | Add `"source": { "in": 0 }` on `video`/`audio` clips |
+| `INVALID_SPEED` | error | `speed <= 0` or non-finite | Use positive number |
+| `SPEED_OUT_OF_RECOMMENDED_RANGE` | warning | `speed < 0.25` or `speed > 4.0` | Keep within `[0.25, 4.0]` for clean WSOLA audio |
+| `INVALID_CROP_HORIZONTAL` / `INVALID_CROP_VERTICAL` | error | Opposite crop sum `>= 1.0` | Ensure `left + right < 1.0` and `top + bottom < 1.0` |
+| `INVALID_BLEND_MODE` | error | Unknown blend mode | Use `normal`/`source_over`/`add`/`multiply`/`screen`/`overlay`/`soft_light` |
+| `KEYFRAME_TIME_DECREASING` | error | `t[i] < t[i-1]` | Sort `keyframes[]` in ascending `t` order |
+| `INVALID_EASING` | error | Unknown easing name | Use `linear`/`hold`/`ease_in`/`ease_out`/`ease_in_out`/`bezier`/`handles` |
+| `SPAN_EFFECTS_NOT_ALLOWED_IN_L1` | error | `.yafx` effect placed inside L1 `spans[]` | Move to L2 `clip.effects[]` with `[start, end)` UTF-32 indices |
+| `INVALID_EFFECT_SPAN` | error | `start`/`end` on non-text clip or `end <= start` | Use `0 <= start < end` on `text` clips only |
