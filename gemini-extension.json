@@ -1,0 +1,10 @@
+{
+  "name": "yacut-editor",
+  "version": "0.1.0",
+  "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
+  "author": "Jiang Huan <huanchiang@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/chianghuan/YACut-plugin",
+  "repository": "https://github.com/chianghuan/YACut-plugin",
+  "contextFileName": "rules/AGENTS.md"
+}

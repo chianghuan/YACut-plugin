@@ -1,0 +1,14 @@
+# OS metadata (must never enter marketplace ZIP archives)
+.DS_Store
+__MACOSX/
+Thumbs.db
+
+# Local packaging outputs
+dist/
+*.zip
+*.skill
+
+# Editor / IDE local state
+.idea/
+.vscode/
+*.swp

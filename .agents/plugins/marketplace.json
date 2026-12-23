@@ -1,0 +1,13 @@
+{
+  "name": "yacut-plugins",
+  "description": "Official YACut Agent Plugin catalog (MIT wrapper for the local YACut CLI).",
+  "plugins": [
+    {
+      "name": "yacut-editor",
+      "version": "0.1.0",
+      "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
+      "source": ".",
+      "license": "MIT"
+    }
+  ]
+}
