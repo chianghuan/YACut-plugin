@@ -1,4 +1,10 @@
-# YACut Agent Plugin (`yacut-editor`)
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.svg">
+    <img alt="YACut Plugin" src="./assets/wordmark-light.svg" height="54">
+  </picture>
+</p>
 
 > **Status**: 🚧 **WIP / Scaffolding Only** — Multi-platform plugin manifests and directory stubs are initialized under the **MIT License**. Detailed skill instructions, references, recipes, reviewer examples, and marketplace submissions are tracked in the TODO checklist below.
 
