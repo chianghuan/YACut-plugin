@@ -1,4 +1,5 @@
 import './style.css';
+import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import { PreviewControls } from './controls';
 import { HostBridge } from './host_bridge';
@@ -69,12 +70,22 @@ function bootstrap(): void {
     onReviewNotes: (msg) => {
       stickyNotes.syncNotesFromServer(msg.notes);
     },
+    onAgentStatus: (msg) => {
+      if (msg.status === 'editing') {
+        agentStatus.showEditing(msg.note_count);
+      } else if (msg.status === 'updated') {
+        agentStatus.markUpdated();
+      }
+    },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
       controls.applyFramePts(frame.ptsNs, frame.state);
     },
     onConnectionChange: (status, detail) => {
       controls.setConnectionStatus(status, detail);
+      if (status === 'disconnected') {
+        agentStatus.reset();
+      }
       if (status === 'connected' && pendingDraftToLoad) {
         const req = pendingDraftToLoad;
         pendingDraftToLoad = null;
@@ -92,6 +103,7 @@ function bootstrap(): void {
 
   const handleConnectionInfo = (info: PreviewConnectionInfo) => {
     if (info.draftPath) {
+      agentStatus.markUpdated();
       const alreadyLoadedSame =
         lastState?.loaded && lastState.draft_path === info.draftPath;
       if (!alreadyLoadedSame) {
@@ -153,6 +165,7 @@ function bootstrap(): void {
       if (bridge.canSendMessage()) {
         const res = await bridge.sendUserMessage(prompt);
         if (res.ok) {
+          agentStatus.showEditing(notes.length);
           return {
             sent: true,
             message: `已通知 AGY 拉取 ${notes.length} 条修改意见并重新剪辑...`,
@@ -165,17 +178,26 @@ function bootstrap(): void {
       }
       try {
         await navigator.clipboard.writeText(prompt);
+        agentStatus.showAwaitingPaste(notes.length);
         return {
           sent: false,
           message: `已复制触发指令（粘贴发送给 Agent 即可自动读取全部 ${notes.length} 条标注并修改）`,
         };
       } catch {
+        agentStatus.showAwaitingPaste(notes.length);
         return {
           sent: false,
           message: `已同步 ${notes.length} 条标注，直接告诉 Agent「查看我的修改意见并修改」即可`,
         };
       }
     },
+  });
+
+  const agentStatus = new AgentStatusBar({
+    barEl: document.getElementById('agent-status-bar')!,
+    textEl: document.getElementById('agent-status-text')!,
+    dismissBtn: document.getElementById('agent-status-dismiss') as HTMLButtonElement,
+    onUpdatedToast: (msg) => stickyNotes.showToast(msg),
   });
 
   renderer.setOnLayoutChange(() => {

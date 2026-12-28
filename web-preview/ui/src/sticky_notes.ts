@@ -246,6 +246,7 @@ export class StickyNotesController {
         el.closest('.sticky-pin') ||
         el.closest('.sticky-popover') ||
         el.closest('.notes-drawer') ||
+        el.closest('.agent-status-bar') ||
         el.closest('.sticky-shape-hit'),
     );
   }

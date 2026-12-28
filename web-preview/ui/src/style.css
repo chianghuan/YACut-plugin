@@ -827,3 +827,91 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.agent-status-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px 6px 12px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.9);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  backdrop-filter: blur(8px);
+  color: #f4f4f5;
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  z-index: 24;
+  pointer-events: auto;
+}
+
+.agent-status-bar[data-mode='awaiting'] {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.agent-status-bar[data-mode='stale'] {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(34, 24, 14, 0.92);
+}
+
+.agent-status-indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.agent-status-bar[data-mode='editing'] .agent-status-indicator {
+  border: 2px solid rgba(129, 140, 248, 0.3);
+  border-top-color: #818cf8;
+  animation: yacut-spin 0.85s linear infinite;
+}
+
+.agent-status-bar[data-mode='awaiting'] .agent-status-indicator,
+.agent-status-bar[data-mode='stale'] .agent-status-indicator {
+  width: 8px;
+  height: 8px;
+  background: #f59e0b;
+  animation: yacut-pulse 1.5s ease-in-out infinite;
+}
+
+.agent-status-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-status-dismiss {
+  border: none;
+  background: transparent;
+  color: rgba(244, 244, 245, 0.7);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.agent-status-dismiss:hover {
+  color: #ffffff;
+}
+
+@keyframes yacut-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes yacut-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}

@@ -1,5 +1,6 @@
 import {
   parseBinaryFrame,
+  type AgentStatusMessage,
   type ClientCommand,
   type DecodedFrame,
   type PreviewStateMessage,
@@ -11,6 +12,7 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 export interface PreviewWsCallbacks {
   onState: (state: PreviewStateMessage) => void;
   onReviewNotes?: (msg: ReviewNotesMessage) => void;
+  onAgentStatus?: (msg: AgentStatusMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -99,11 +101,16 @@ export class PreviewWsClient {
       }
       if (typeof event.data === 'string') {
         try {
-          const parsed = JSON.parse(event.data) as PreviewStateMessage | ReviewNotesMessage;
+          const parsed = JSON.parse(event.data) as
+            | PreviewStateMessage
+            | ReviewNotesMessage
+            | AgentStatusMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
           } else if (parsed && parsed.type === 'review_notes') {
             this.callbacks.onReviewNotes?.(parsed);
+          } else if (parsed && parsed.type === 'agent_status') {
+            this.callbacks.onAgentStatus?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.

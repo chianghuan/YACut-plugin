@@ -146,8 +146,9 @@ Immediately after `draft.json` passes `yacut validate` (and any visual checkpoin
      yacut preview open <draft.json> --resource-root <dir> --json
      ```
    - Read `preview_url` (`http://127.0.0.1:<port>/?token=<token>`) from the JSON output:
-     - **WorkBuddy**: immediately call `present_files([preview_url])` to open Review Deck in WorkBuddy's right results pane.
-     - **Doubao Office (豆包办公) & other agents**: open `preview_url` in the host's right preview/browser pane if supported, or present `preview_url` directly as a clickable link for the user to open in their browser.
+     - **WorkBuddy**: immediately call `present_files([preview_url])` to open Review Deck in WorkBuddy's right results pane (do **not** pass `--open-browser`).
+     - **Doubao Office (豆包办公)**: open `preview_url` in the right preview/browser panel if supported, or present `preview_url` directly as a clickable link.
+     - **Terminal-only agents (Gemini CLI / Claude Code / Codex)**: pass `--open-browser` on the first open (`yacut preview open <draft.json> --resource-root <dir> --open-browser --json`) to launch the system default browser automatically; on subsequent refreshes, omit `--open-browser` so the existing browser tab hot-reloads in place.
    - *(Optional lifecycle commands: `yacut preview status --json`, `yacut preview stop --json`.)*
 3. **Pulling & Resolving Canvas Review Notes (All Hosts)**:
    - In YACut Review Deck, users can **left-click** (pin), **left-drag** (auto-smoothed closed lasso), or **right-drag / `Shift`+drag** (rectangle) on the video canvas to record edit notes; all notes sync live to the running `yacut preview-server`.

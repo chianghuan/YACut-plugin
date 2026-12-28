@@ -23,6 +23,13 @@ export interface ReviewNotesMessage {
   notes: unknown[];
 }
 
+export interface AgentStatusMessage {
+  type: 'agent_status';
+  status: 'editing' | 'updated';
+  note_count?: number;
+  draft_path?: string;
+}
+
 export interface PreviewConnectionInfo {
   wsUrl: string;
   token?: string;
