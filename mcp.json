@@ -5,7 +5,7 @@
       "type": "stdio",
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/mcp/mcp-server.cjs"
+        "./mcp/mcp-server.cjs"
       ],
       "env": {
         "YACUT_MCP_HOST": "workbuddy"
