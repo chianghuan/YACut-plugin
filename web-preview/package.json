@@ -9,7 +9,9 @@
     "build:ui": "vite build",
     "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/mcp-server.cjs",
     "build": "npm run typecheck && npm run build:ui && npm run build:mcp",
-    "sync-plugin": "node scripts/sync-plugin.mjs"
+    "sync-plugin": "node scripts/sync-plugin.mjs",
+    "package": "python ../scripts/package-release.py",
+    "release": "npm run build && npm run sync-plugin && npm run package"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.0.0",
