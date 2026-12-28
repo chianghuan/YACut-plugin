@@ -83,10 +83,10 @@ npm run release
 This runs:
 1. `npm run build` — TypeScript check + Vite single-file `preview.html` + esbuild single-file `mcp-server.cjs`;
 2. `npm run sync-plugin` — syncs `mcp/` + `skills/` to repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), and syncs the **pure CLI Skill** (`SKILL.md` + `references/` + `assets/preview.html`, zero MCP) to local WorkBuddy (`~/.workbuddy/...`) and local Doubao (`~/Doubao/skills/yacut-editor`);
-3. `npm run package` (`scripts/package-release.py`) — validates all JSON manifests and builds clean, 100% portable ZIP bundles under `dist/`:
-   - `dist/yacut-editor-skill.zip`: **Universal Pure Skill ZIP** (`SKILL.md` at root + `assets/preview.html`, zero MCP, zero Node.js — for WorkBuddy / Doubao「上传技能」, Claude Code, Cursor, Codex);
-   - `dist/yacut-editor-doubao-plugin.zip`: **Pure-Skill Plugin ZIP** (`plugin.json` + `skills/yacut-editor/`, no `mcp.json`, zero MCP — for Doubao Office「添加插件」& WorkBuddy);
-   - `dist/yacut-editor-plugin.zip`: **Full Antigravity MCP App Plugin ZIP** (includes `mcp/mcp-server.cjs` + `mcp_config.json`).
+3. `npm run package` (`scripts/package-release.py`) — validates all JSON manifests and builds 3 clearly platform-named ZIP bundles under `dist/`:
+   - `dist/yacut-editor-doubao.zip`: **豆包办公**（「添加插件」直接上传，纯 CLI 零 MCP）；
+   - `dist/yacut-editor-workbuddy-skill.zip`: **WorkBuddy**（「上传技能」直接上传）及 Claude Code / Cursor / Codex / OpenClaw 通用 Skill 包（`SKILL.md` 在根目录，零 MCP）；
+   - `dist/yacut-editor-antigravity.zip`: **Antigravity** 完整插件包（含 `mcp/mcp-server.cjs` + `mcp_config.json` 原生右侧审片台）。
 
 ---
 
@@ -118,6 +118,6 @@ This runs:
 | **Claude Code Official Directory** | `.claude-plugin/plugin.json` (`claude plugin validate`) | Stub created (MIT); needs full README & portal submission (`claude.ai/directory/manage`) | 🚧 TODO |
 | **Cursor Marketplace** | `.cursor-plugin/plugin.json` | Stub created (**MIT** — satisfies permissive-only policy); needs `~/.cursor/plugins/local` test & manual review (`cursor.com/marketplace/publish`) | 🚧 TODO |
 | **OpenAI Plugin Directory** (Codex / ChatGPT) | `plugin.json` + `.agents/plugins/marketplace.json` + clean ZIP | Stub created (MIT); needs org/identity verification & reviewer test prompts | 🚧 TODO |
-| **Tencent WorkBuddy / CodeBuddy** | `dist/yacut-editor-skill.zip` / `.codebuddy-plugin/plugin.json` + `skills/` | ✅ Pure CLI Skill (zero MCP / zero Node.js); `yacut preview open` + `present_files` right-pane Review Deck | Local ready; `open.workbuddy.cn` pending |
-| **Doubao Office (豆包办公) & Trae IDE** | `dist/yacut-editor-doubao-plugin.zip` / `dist/yacut-editor-skill.zip` | ✅ Pure CLI Skill (zero MCP / zero Node.js; 100% portable ZIP for 「添加插件」/「上传技能」) | Local ready |
+| **Tencent WorkBuddy / CodeBuddy** | `dist/yacut-editor-workbuddy-skill.zip` / `.codebuddy-plugin/plugin.json` + `skills/` | ✅ Pure CLI Skill (zero MCP / zero Node.js); `yacut preview open` + `present_files` right-pane Review Deck | Local ready; `open.workbuddy.cn` pending |
+| **Doubao Office (豆包办公) & Trae IDE** | `dist/yacut-editor-doubao.zip` | ✅ Pure CLI Plugin ZIP (zero MCP / zero Node.js; 100% portable for 豆包「添加插件」) | Local ready |
 | **ByteDance Doubao App / Coze Store** *(Phase 2 Cloud)* | Cloud HTTPS API / Remote MCP Server + OpenAPI Schema | Not started — cloud sandbox cannot invoke local `yacut` CLI; requires hosted headless Linux backend & real-name verification | ⏳ Phase 2 TODO |
