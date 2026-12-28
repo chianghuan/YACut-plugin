@@ -3,8 +3,9 @@
 __MACOSX/
 Thumbs.db
 
-# Local packaging outputs
+# Local packaging & external skill cache outputs
 dist/
+.cache/
 *.zip
 *.skill
 

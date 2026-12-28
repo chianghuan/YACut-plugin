@@ -37,10 +37,13 @@ It uses a **single shared `agentskills.io` skill core** (`skills/yacut-editor/SK
 
 ---
 
-## License Separation Notice (Important)
+## Three-Repository Architecture & License Separation
 
-- **This Plugin Repository (`YACut-plugin`)**: Licensed under the **MIT License** ([`LICENSE`](LICENSE)). Contains only plain-text `SKILL.md` instructions, references, templates, SVG assets, Review Deck web UI/MCP bridge, and plugin manifests — **zero engine source code and zero compiled binaries**.
-- **Underlying Engine (`YACut.CLI` / `yacut` binary)**: Hosted separately at [chianghuan/YACut-cli](https://github.com/chianghuan/YACut-cli) and dual-licensed under **`AGPL-3.0-or-later OR LicenseRef-YACut-Commercial`**. Users install the `yacut` CLI binary independently (e.g., via Homebrew / Scoop / GitHub Releases) and keep it on `PATH`.
+YACut separates the **engine**, the **tool plugin**, and the **editorial craft knowledge** into three focused repositories:
+
+- **[`YACut-cli`](https://github.com/chianghuan/YACut-cli)** (`AGPL-3.0-or-later OR LicenseRef-YACut-Commercial`) — The native C++/GPU video, audio, subtitle, and shader editing engine (`yacut` binary). Users install `yacut` independently and keep it on `PATH`.
+- **[`YACut-plugin`](https://github.com/chianghuan/YACut-plugin)** (*this repo*, **MIT License**) — Multi-platform plugin manifests, `yacut-editor` tool Skill (`skills/yacut-editor/SKILL.md`), YACut Review Deck web UI & Antigravity MCP App, and release packager (`external-skills.json` + `scripts/package-release.py`). Zero engine source code and zero compiled binaries.
+- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)** (**MIT License**) — Pure-Markdown editorial aesthetics, shot pacing & storyboarding SOP, and industry templates (口播快剪 / 9:16 竖屏混剪 / Vlog 叙事 / 品牌宣传片). Declared in `external-skills.json` and automatically bundled into `dist/` release archives by `scripts/package-release.py` (or installable standalone via `npx skills add chianghuan/YACut-craft`).
 - **Security & Privacy Boundary**: This plugin contains no remote auto-install hooks (`curl | sh`), no bundled executables, and no telemetry; agents only invoke the local `yacut` binary on user-specified media and output paths.
 
 ---
@@ -50,7 +53,8 @@ It uses a **single shared `agentskills.io` skill core** (`skills/yacut-editor/SK
 ```text
 YACut-plugin/
 ├── LICENSE                                  # MIT License (plugin wrapper, Review Deck UI & MCP bridge)
-├── README.md                                # Overview, quick install matrix, architecture & packaging
+├── README.md                                # Overview, quick install matrix, 3-repo architecture & packaging
+├── external-skills.json                     # External skill sources bundled at package time (YACut-craft)
 ├── plugin.json                              # Portable root plugin manifest (Antigravity / Doubao / Codex)
 ├── mcp_config.json                          # Antigravity-only MCP App config (aux_pane Review Deck)
 ├── gemini-extension.json                    # Gemini CLI Extensions Gallery manifest
@@ -113,11 +117,12 @@ npm run release
 
 This runs:
 1. `npm run build` — TypeScript check + Vite single-file `preview.html` + esbuild single-file `mcp-server.cjs`;
-2. `npm run sync-plugin` — syncs `mcp/` + `skills/` to repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), and syncs the **pure CLI Skill** (`SKILL.md` + `references/` + `assets/preview.html`, zero MCP) to local WorkBuddy (`~/.workbuddy/...`) and local Doubao (`~/Doubao/skills/yacut-editor`);
-3. `npm run package` (`python ../scripts/package-release.py`) — validates all JSON manifests (including asserting zero root `mcp.json` and zero `mcpServers` in non-Antigravity manifests) and builds 3 clearly platform-named ZIP bundles under `dist/`:
-   - `dist/yacut-editor-common.zip`: **通用纯 CLI Skill 包**（`SKILL.md` 在根目录，零 MCP / 零 Node.js），适用于 **WorkBuddy「上传技能」**、Claude Code、Cursor、Codex、OpenClaw、Trae IDE、Windsurf、VS Code Copilot Agent、Cline、Roo Code 等所有支持 `agentskills.io` 的客户端；
-   - `dist/yacut-editor-doubao.zip`: **豆包办公（Doubao Office）**专用包（「添加插件」直接上传，含 `plugin.json` + `skills/yacut-editor/`，零 MCP / 零 Node.js）；
-   - `dist/yacut-editor-antigravity.zip`: **Antigravity** 完整插件包（含 `mcp/mcp-server.cjs` + `mcp_config.json` 原生右侧 `aux_pane` 审片台）。
+2. `npm run sync-plugin` — syncs `mcp/` + `skills/yacut-editor/` (and `skills/yacut-craft/` when `../YACut-craft` or `YACUT_CRAFT_DIR` is present) to repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), WorkBuddy (`~/.workbuddy/...`), and Doubao (`~/Doubao/skills/...`);
+3. `npm run package` (`python ../scripts/package-release.py`) — resolves `external-skills.json` (`YACUT_CRAFT_DIR` → `../YACut-craft` → shallow clone into `.cache/external-skills/`), validates all JSON manifests (asserting zero root `mcp.json` and zero `mcpServers` in non-Antigravity manifests), and builds 4 clearly platform-named ZIP bundles under `dist/`:
+   - `dist/yacut-editor-common.zip`: **通用纯 CLI Skill 包**（`SKILL.md` 在根目录，内置合并 `references/craft/` 审美与模板库，零 MCP / 零 Node.js），适用于 **WorkBuddy「上传技能」**、Claude Code、Cursor、Codex、OpenClaw、Trae IDE、Windsurf、VS Code Copilot Agent、Cline、Roo Code；
+   - `dist/yacut-craft-common.zip`: **独立剪辑审美与模板 Skill 包**（`YACut-craft` `SKILL.md` 在根目录，含审美护栏、拉片节奏 SOP 与 4 套行业模板，零 MCP / 零 Node.js）；
+   - `dist/yacut-editor-doubao.zip`: **豆包办公（Doubao Office）**专用包（「添加插件」直接上传，含 `plugin.json` + `skills/yacut-editor/` + `skills/yacut-craft/`，零 MCP / 零 Node.js）；
+   - `dist/yacut-editor-antigravity.zip`: **Antigravity** 完整插件包（含 `mcp/mcp-server.cjs` + `mcp_config.json` 原生右侧 `aux_pane` 审片台 + `skills/yacut-editor/` + `skills/yacut-craft/`）。
 
 ---
 

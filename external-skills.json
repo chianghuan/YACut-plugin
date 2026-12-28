@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "name": "yacut-craft",
+      "repo": "https://github.com/chianghuan/YACut-craft.git",
+      "ref": "main",
+      "localFallback": "../YACut-craft",
+      "localEnv": "YACUT_CRAFT_DIR"
+    }
+  ]
+}
