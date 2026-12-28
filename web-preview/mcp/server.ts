@@ -44,20 +44,33 @@ const server = new Server(
   },
 );
 
-function isWorkBuddyHost(): boolean {
+function getHostMode(): 'antigravity' | 'workbuddy' | 'doubao' {
   const envHost = process.env.YACUT_MCP_HOST?.trim().toLowerCase();
   if (envHost === 'workbuddy' || envHost === 'codebuddy') {
-    return true;
+    return 'workbuddy';
+  }
+  if (envHost === 'doubao' || envHost === 'standalone') {
+    return 'doubao';
   }
   if (envHost === 'antigravity') {
-    return false;
+    return 'antigravity';
   }
   const clientName = server.getClientVersion()?.name?.toLowerCase() ?? '';
-  return clientName.includes('workbuddy') || clientName.includes('codebuddy');
+  if (clientName.includes('workbuddy') || clientName.includes('codebuddy')) {
+    return 'workbuddy';
+  }
+  if (clientName.includes('doubao')) {
+    return 'doubao';
+  }
+  return 'antigravity';
+}
+
+function shouldStripMcpAppMeta(): boolean {
+  return getHostMode() !== 'antigravity';
 }
 
 server.setRequestHandler(ListResourcesRequestSchema, async () => {
-  if (isWorkBuddyHost()) {
+  if (shouldStripMcpAppMeta()) {
     return { resources: [] };
   }
   return {
@@ -154,16 +167,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     },
   ];
 
-  // WorkBuddy renders any tool with _meta.ui.resourceUri as an inline conversation webview
-  // and ignores Antigravity's aux_pane entrypoint. Strip MCP App metadata on WorkBuddy so
-  // open_preview acts as a pure control tool returning previewUrl for present_files([previewUrl]).
-  if (isWorkBuddyHost()) {
+  // Non-Antigravity hosts (WorkBuddy, Doubao Office, etc.) either ignore Antigravity's
+  // aux_pane entrypoint or embed _meta.ui.resourceUri inline inside chat. Strip MCP App
+  // metadata on those hosts so open_preview acts as a clean control tool returning previewUrl.
+  if (shouldStripMcpAppMeta()) {
+    const mode = getHostMode();
+    const desc =
+      mode === 'workbuddy'
+        ? 'Start/reuse the local YACut Review Deck server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl]).'
+        : 'Start/reuse the local YACut Review Deck server and optionally load a draft.json or media file. Returns local previewUrl for browser or side-pane viewing.';
     return {
       tools: [
         {
           ...openPreviewBase,
-          description:
-            'Start/reuse the local YACut Review Deck server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl]).',
+          description: desc,
         },
         ...reviewNoteTools,
       ],
@@ -261,15 +278,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const draftPath = typeof args.draft_path === 'string' && args.draft_path.trim() ? args.draft_path.trim() : undefined;
     const resourceRoot =
       typeof args.resource_root === 'string' && args.resource_root.trim() ? args.resource_root.trim() : undefined;
-    const wbHint = isWorkBuddyHost()
-      ? " Open previewUrl in WorkBuddy's right results pane via present_files([previewUrl])."
-      : '';
+    const mode = getHostMode();
+    const hostHint =
+      mode === 'workbuddy'
+        ? " Open previewUrl in WorkBuddy's right results pane via present_files([previewUrl])."
+        : mode === 'doubao'
+          ? ' Share or open previewUrl in the browser to use YACut Review Deck.'
+          : '';
 
     if (draftPath) {
       const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot);
       const summary = state?.error
-        ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection.previewUrl}${wbHint}`
-        : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection.previewUrl}${wbHint}`;
+        ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection.previewUrl}${hostHint}`
+        : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection.previewUrl}${hostHint}`;
       return {
         content: [{ type: 'text', text: summary }],
         structuredContent: {
@@ -288,8 +309,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         {
           type: 'text',
           text: connection.draftPath
-            ? `Opened YACut Preview (current draft: "${connection.draftPath}"). Local preview URL: ${connection.previewUrl}${wbHint}`
-            : `Opened YACut Preview. Pass draft_path to load a draft.json or media file. Local preview URL: ${connection.previewUrl}${wbHint}`,
+            ? `Opened YACut Preview (current draft: "${connection.draftPath}"). Local preview URL: ${connection.previewUrl}${hostHint}`
+            : `Opened YACut Preview. Pass draft_path to load a draft.json or media file. Local preview URL: ${connection.previewUrl}${hostHint}`,
         },
       ],
       structuredContent: {

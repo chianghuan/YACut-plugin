@@ -84,3 +84,14 @@ if (fs.existsSync(wbUserMcpPath)) {
     console.warn(`[workbuddy-user-mcp] Skipped updating ${wbUserMcpPath}:`, err);
   }
 }
+
+// 4. Sync to local Doubao Office skills folder if present.
+const doubaoSkillsDir = path.join(home, 'Doubao', 'skills');
+if (fs.existsSync(doubaoSkillsDir)) {
+  const doubaoTarget = path.join(doubaoSkillsDir, 'yacut-editor');
+  copyPair(path.join(doubaoTarget, 'mcp'), 'doubao');
+  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
+  if (fs.existsSync(skillSrc)) {
+    fs.copyFileSync(skillSrc, path.join(doubaoTarget, 'SKILL.md'));
+  }
+}

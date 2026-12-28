@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-> **Status**: 🚧 **WIP / Scaffolding Only** — Multi-platform plugin manifests and directory stubs are initialized under the **MIT License**. Detailed skill instructions, references, recipes, reviewer examples, and marketplace submissions are tracked in the TODO checklist below.
+> **Status**: ✅ **Core Skill + YACut Review Deck MCP App Ready** — Multi-platform plugin manifests, 7-step Agent Skill, and the unified **YACut Review Deck** (Web preview shell + stdio MCP bridge) are live and verified on **Antigravity**, **Tencent WorkBuddy**, and **Doubao Office (豆包办公)** under the **MIT License**.
 
 **YACut Agent Plugin** is the official, permissive-licensed (`MIT`) AI Agent Skill & Plugin wrapper for **[YACut.CLI](https://github.com/chianghuan/YACut-cli)** — an Agent-Native cross-platform video, audio, subtitle, and GPU shader editing engine.
 
@@ -26,19 +26,29 @@ It uses a **single shared `agentskills.io` skill core** (`skills/yacut-editor/SK
 
 ```text
 YACut-plugin/
-├── LICENSE                                  # MIT License (plugin wrapper & docs only)
-├── README.md                                # Overview, license boundary & TODO tracker
+├── LICENSE                                  # MIT License (plugin wrapper, Review Deck UI & MCP bridge)
+├── README.md                                # Overview, architecture, setup & platform matrix
 ├── plugin.json                              # Antigravity / portable root plugin manifest
+├── mcp_config.json                          # Antigravity MCP server config (aux_pane MCP App)
+├── mcp.json                                 # WorkBuddy / Agent Plugins 1.0.0 MCP config (YACUT_MCP_HOST=workbuddy)
 ├── gemini-extension.json                    # Gemini CLI Extensions Gallery manifest
 ├── .claude-plugin/plugin.json               # Claude Code official directory manifest
 ├── .cursor-plugin/plugin.json               # Cursor Marketplace manifest (MIT-compliant)
-├── .codebuddy-plugin/plugin.json            # Tencent WorkBuddy / CodeBuddy manifest
+├── .codebuddy-plugin/plugin.json            # Tencent WorkBuddy / CodeBuddy Agent Plugins 1.0.0 manifest
 ├── .agents/plugins/marketplace.json         # Local / team OpenAI Codex & portable catalog
+├── ai.workbuddy/assets/icon.svg             # WorkBuddy plugin icon
 ├── assets/logo.svg                          # 128x128 square SVG icon
-├── rules/AGENTS.md                          # Always-on lightweight safety guardrails
+├── rules/AGENTS.md                          # Always-on guardrails (incl. Review Deck auto-open & note loop)
+├── mcp/                                     # Prebuilt zero-dependency runtime bundles (shared across all hosts)
+│   ├── mcp-server.cjs                       # Self-contained stdio MCP server (host-aware: AGY / WorkBuddy / Doubao)
+│   └── preview.html                         # Single-file YACut Review Deck Web UI (< 500 KiB)
+├── web-preview/                             # TypeScript source for YACut Review Deck UI + MCP bridge
+│   ├── ui/                                  # Canvas renderer, zero-button gestures (pin/lasso/rect), Apply Now
+│   ├── mcp/                                 # server.ts + daemon_manager.ts (spawns `yacut preview-server`)
+│   └── scripts/sync-plugin.mjs              # One-command sync to repo + local AGY / WorkBuddy / Doubao
 ├── skills/
 │   └── yacut-editor/
-│       ├── SKILL.md                         # Core Agent Skill (7-step perception -> planning -> draft -> verify -> export)
+│       ├── SKILL.md                         # Core Agent Skill (7-step workflow + Step 6.5 Review Deck loop)
 │       └── references/
 │           ├── editorial-craft.md           # Aspect-ratio integrity, editorial restraint & visual veto gates
 │           ├── draft-v1-cheat-sheet.md      # Draft v1 schema, L1/L2/L3, coordinates & validation error fixes
@@ -47,8 +57,25 @@ YACut-plugin/
 ├── examples/
 │   └── README.md                            # Reproducible reviewer test cases (TODO)
 └── scripts/
-    └── package-release.sh                   # Clean ZIP packager (strips __MACOSX/.DS_Store)
+    └── package-release.sh                   # Clean ZIP packager (validates manifests, strips __MACOSX/.DS_Store)
 ```
+
+---
+
+## YACut Review Deck (Live Preview & Annotation Loop)
+
+This plugin ships a unified **YACut Review Deck** powered by the local `yacut preview-server` engine:
+- **Zero-button direct mouse gestures**:
+  - **Left click**: drop a numbered pin sticky note;
+  - **Left drag**: freehand lasso (auto-smoothed into a closed Catmull-Rom curve);
+  - **Right drag / `Shift` + Left drag**: draw a crisp rectangle region.
+- **Structured feedback loop (`open_preview` / `get_review_notes` / `clear_review_notes`)**:
+  - Notes sync live over localhost WebSocket to `yacut preview-server`.
+  - Clicking **「马上修改」** sends (Antigravity) or copies (WorkBuddy / Doubao / browser) a concise 1-line trigger prompt; the agent calls `get_review_notes`, edits `draft.json`, validates, reloads via `open_preview`, and calls `clear_review_notes`.
+- **Automatic host isolation**:
+  - **Antigravity**: renders natively in the right Side Pane (`aux_pane`) via MCP Apps (`ui://yacut/preview.html`).
+  - **WorkBuddy**: `mcp.json` sets `YACUT_MCP_HOST=workbuddy` (plus `clientInfo` fallback) to strip inline MCP App metadata and open `previewUrl` cleanly in WorkBuddy's right results pane via `present_files([previewUrl])`.
+  - **Doubao Office (豆包办公)**: installs skill into `~/Doubao/skills/yacut-editor/` and connects `mcp-server.cjs` via STDIO (`YACUT_MCP_HOST=doubao`) to serve `previewUrl` + `get_review_notes` / `clear_review_notes`.
 
 ---
 
@@ -74,12 +101,12 @@ YACut-plugin/
 | Platform | Manifest / Entry | Packaging & Compliance Status | Publishing Status |
 | :--- | :--- | :--- | :---: |
 | **Agent Skills Standard** (`agentskills.io`) | `skills/yacut-editor/SKILL.md` | Stub created (MIT) | 🚧 TODO |
-| **Antigravity Plugin** | `plugin.json` + `skills/` + `rules/AGENTS.md` | Stub created (MIT) | 🚧 TODO |
+| **Antigravity Plugin** | `plugin.json` + `mcp_config.json` + `mcp/` + `skills/` + `rules/AGENTS.md` | ✅ Verified end-to-end (right `aux_pane` Review Deck + direct 「马上修改」) | Local ready; Marketplace pending |
 | **Gemini CLI Extensions Gallery** | `gemini-extension.json` + GitHub topic `gemini-cli-extension` | Stub created (MIT); topic tag pending | 🚧 TODO |
 | **OpenClaw / ClawHub** | `skills/yacut-editor/` (`clawhub skill publish`) | Stub created (MIT); security scan pending | 🚧 TODO |
 | **Claude Code Official Directory** | `.claude-plugin/plugin.json` (`claude plugin validate`) | Stub created (MIT); needs full README & portal submission (`claude.ai/directory/manage`) | 🚧 TODO |
 | **Cursor Marketplace** | `.cursor-plugin/plugin.json` | Stub created (**MIT** — satisfies permissive-only policy); needs `~/.cursor/plugins/local` test & manual review (`cursor.com/marketplace/publish`) | 🚧 TODO |
 | **OpenAI Plugin Directory** (Codex / ChatGPT) | `plugin.json` + `.agents/plugins/marketplace.json` + clean ZIP | Stub created (MIT); needs org/identity verification & reviewer test prompts | 🚧 TODO |
-| **Tencent WorkBuddy / CodeBuddy** | `.codebuddy-plugin/plugin.json` (`codebuddy --plugin-dir`) | Stub created (MIT); needs `open.workbuddy.cn` real-name verification & clean ZIP (`__MACOSX`-free) | 🚧 TODO |
-| **ByteDance Trae IDE** (Doubao local) | `skills/yacut-editor/SKILL.md` (`.trae/skills/` or ZIP import) | Stub created (MIT); zero extra manifest needed | 🚧 TODO |
+| **Tencent WorkBuddy / CodeBuddy** | `.codebuddy-plugin/plugin.json` + `mcp.json` + `mcp/` + `ai.workbuddy/` | ✅ Validated (`validate_plugin.py`) & registered locally; host-isolated `present_files` Review Deck + `get_review_notes` | Local ready; `open.workbuddy.cn` pending |
+| **Doubao Office (豆包办公) & Trae IDE** | `skills/yacut-editor/` (`~/Doubao/skills/` / `.trae/skills/`) + STDIO MCP (`YACUT_MCP_HOST=doubao`) | ✅ Local skill + Review Deck MCP bundle synced | Local ready |
 | **ByteDance Doubao App / Coze Store** *(Phase 2 Cloud)* | Cloud HTTPS API / Remote MCP Server + OpenAPI Schema | Not started — cloud sandbox cannot invoke local `yacut` CLI; requires hosted headless Linux backend & real-name verification | ⏳ Phase 2 TODO |
