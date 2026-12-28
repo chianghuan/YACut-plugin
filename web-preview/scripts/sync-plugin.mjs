@@ -38,17 +38,49 @@ const home = os.homedir();
 const agyPluginDir = path.join(home, '.gemini', 'config', 'plugins', 'yacut-editor');
 if (fs.existsSync(agyPluginDir)) {
   copyPair(path.join(agyPluginDir, 'mcp'), 'antigravity');
+  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
+  const skillDst = path.join(agyPluginDir, 'skills', 'yacut-editor', 'SKILL.md');
+  if (fs.existsSync(skillSrc) && fs.existsSync(path.dirname(skillDst))) {
+    fs.copyFileSync(skillSrc, skillDst);
+  }
 }
 
-// 3. Sync to local WorkBuddy plugin if present.
+// 3. Sync to local WorkBuddy plugin & user-level skill/mcp if present.
+const wbRoot = path.join(home, '.workbuddy');
 const wbPluginDir = path.join(
-  home,
-  '.workbuddy',
+  wbRoot,
   'plugins',
   'marketplaces',
   'workbuddy-plugins-local',
   'yacut-editor',
 );
 if (fs.existsSync(wbPluginDir)) {
-  copyPair(path.join(wbPluginDir, 'mcp'), 'workbuddy');
+  copyPair(path.join(wbPluginDir, 'mcp'), 'workbuddy-plugin');
+  fs.copyFileSync(path.join(repoRoot, 'mcp.json'), path.join(wbPluginDir, 'mcp.json'));
+  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
+  const wbPluginSkillDst = path.join(wbPluginDir, 'skills', 'yacut-editor', 'SKILL.md');
+  if (fs.existsSync(skillSrc) && fs.existsSync(path.dirname(wbPluginSkillDst))) {
+    fs.copyFileSync(skillSrc, wbPluginSkillDst);
+  }
+}
+const wbUserSkillDst = path.join(wbRoot, 'skills', 'yacut-editor', 'SKILL.md');
+if (fs.existsSync(path.dirname(wbUserSkillDst))) {
+  fs.copyFileSync(path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md'), wbUserSkillDst);
+  console.log(`[workbuddy-user-skill] Synced SKILL.md -> ${wbUserSkillDst}`);
+}
+const wbUserMcpPath = path.join(wbRoot, 'mcp.json');
+if (fs.existsSync(wbUserMcpPath)) {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(wbUserMcpPath, 'utf8'));
+    if (cfg?.mcpServers?.['yacut-preview']) {
+      cfg.mcpServers['yacut-preview'].env = {
+        ...(cfg.mcpServers['yacut-preview'].env ?? {}),
+        YACUT_MCP_HOST: 'workbuddy',
+      };
+      fs.writeFileSync(wbUserMcpPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+      console.log(`[workbuddy-user-mcp] Updated YACUT_MCP_HOST=workbuddy in ${wbUserMcpPath}`);
+    }
+  } catch (err) {
+    console.warn(`[workbuddy-user-mcp] Skipped updating ${wbUserMcpPath}:`, err);
+  }
 }

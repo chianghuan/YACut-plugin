@@ -44,7 +44,22 @@ const server = new Server(
   },
 );
 
+function isWorkBuddyHost(): boolean {
+  const envHost = process.env.YACUT_MCP_HOST?.trim().toLowerCase();
+  if (envHost === 'workbuddy' || envHost === 'codebuddy') {
+    return true;
+  }
+  if (envHost === 'antigravity') {
+    return false;
+  }
+  const clientName = server.getClientVersion()?.name?.toLowerCase() ?? '';
+  return clientName.includes('workbuddy') || clientName.includes('codebuddy');
+}
+
 server.setRequestHandler(ListResourcesRequestSchema, async () => {
+  if (isWorkBuddyHost()) {
+    return { resources: [] };
+  }
   return {
     resources: [
       {
@@ -93,27 +108,46 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 });
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
+  const openPreviewBase = {
+    name: 'open_preview',
+    title: 'YACut Preview',
+    description:
+      'Open the real-time YACut video preview player. Optionally loads a draft.json or media file.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        draft_path: {
+          type: 'string',
+          description: 'Optional path to a YACut draft.json or media file to load immediately.',
+        },
+        resource_root: {
+          type: 'string',
+          description: 'Optional resource root directory for resolving relative media paths in draft.json.',
+        },
+      },
+      additionalProperties: false,
+    },
+  };
+
+  // WorkBuddy renders any tool with _meta.ui.resourceUri as an inline conversation webview
+  // and ignores Antigravity's aux_pane entrypoint. Strip MCP App metadata on WorkBuddy so
+  // open_preview acts as a pure control tool returning previewUrl for present_files([previewUrl]).
+  if (isWorkBuddyHost()) {
+    return {
+      tools: [
+        {
+          ...openPreviewBase,
+          description:
+            'Start/reuse the local YACut preview server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl]).',
+        },
+      ],
+    };
+  }
+
   return {
     tools: [
       {
-        name: 'open_preview',
-        title: 'YACut Preview',
-        description:
-          'Open the real-time YACut video preview player. Optionally loads a draft.json or media file.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            draft_path: {
-              type: 'string',
-              description: 'Optional path to a YACut draft.json or media file to load immediately.',
-            },
-            resource_root: {
-              type: 'string',
-              description: 'Optional resource root directory for resolving relative media paths in draft.json.',
-            },
-          },
-          additionalProperties: false,
-        },
+        ...openPreviewBase,
         _meta: {
           ui: {
             resourceUri: APP_RESOURCE_URI,
@@ -200,12 +234,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const draftPath = typeof args.draft_path === 'string' && args.draft_path.trim() ? args.draft_path.trim() : undefined;
     const resourceRoot =
       typeof args.resource_root === 'string' && args.resource_root.trim() ? args.resource_root.trim() : undefined;
+    const wbHint = isWorkBuddyHost()
+      ? " Open previewUrl in WorkBuddy's right results pane via present_files([previewUrl])."
+      : '';
 
     if (draftPath) {
       const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot);
       const summary = state?.error
-        ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection.previewUrl}`
-        : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection.previewUrl}`;
+        ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection.previewUrl}${wbHint}`
+        : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection.previewUrl}${wbHint}`;
       return {
         content: [{ type: 'text', text: summary }],
         structuredContent: {
@@ -224,8 +261,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         {
           type: 'text',
           text: connection.draftPath
-            ? `Opened YACut Preview (current draft: "${connection.draftPath}"). Local preview URL: ${connection.previewUrl}`
-            : `Opened YACut Preview. Pass draft_path to load a draft.json or media file. Local preview URL: ${connection.previewUrl}`,
+            ? `Opened YACut Preview (current draft: "${connection.draftPath}"). Local preview URL: ${connection.previewUrl}${wbHint}`
+            : `Opened YACut Preview. Pass draft_path to load a draft.json or media file. Local preview URL: ${connection.previewUrl}${wbHint}`,
         },
       ],
       structuredContent: {

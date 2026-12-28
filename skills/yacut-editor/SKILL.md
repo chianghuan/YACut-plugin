@@ -136,14 +136,20 @@ If **any** check fails, fix the composition/L1 `params` (or honestly report unre
 
 ### Step 6.5 — Live Preview & Sticky-Note Review Loop (`open_preview`)
 
-When running inside Antigravity with the `yacut_preview` MCP server available:
+Immediately after `draft.json` passes `yacut validate` (and any visual checkpoint check), open or refresh the live Web preview according to the current host environment:
 
-1. **Auto-open / refresh the right Side Pane**: Immediately after `draft.json` passes `yacut validate` (and any visual checkpoint check), call the `open_preview` MCP tool with `draft_path` and `resource_root`. Calling `open_preview` automatically brings focus to and updates the right-side **YACut Preview** pane (`aux_pane`) with the latest draft.
-2. **Handle sticky-note feedback (「马上修改」)**: Users can click anywhere on the video in the right-side preview pane to drop numbered sticky notes (capturing exact timecode + normalized `(x%, y%)` coordinates) and click **「马上修改」** to send all notes directly back to the conversation. When those notes arrive:
-   - Apply the requested changes to `draft.json` (prefer editing only L1 `params` when topology is unchanged; update L2 `tracks` / L3 `assets` when cuts, speed, or LUTs/effects change).
-   - Re-run `yacut validate` (0 errors) and visually verify affected timestamps if needed.
-   - Immediately call `open_preview(draft_path, resource_root)` again so the user sees the updated cut right away.
-3. **Side Pane vs. Global View**: Direct 「马上修改」 submission requires the conversation-bound right Side Pane (`aux_pane`). If the user ever mentions they cannot send feedback directly, guide them to open **YACut Preview** from the right side pane `+` menu or let the agent call `open_preview`.
+1. **Antigravity (`aux_pane` MCP App)**:
+   - Call the `open_preview` MCP tool with `draft_path` and `resource_root`. Antigravity automatically focuses and updates the right-side **YACut Preview** pane (`aux_pane`).
+   - Users can click (pin), drag (auto-smoothed closed lasso), or right-drag / `Shift`+drag (rectangle) on the video canvas to record edit notes, then click **「马上修改」** to send all notes straight back to the conversation.
+   - When those notes arrive, apply the edits (preferring L1 `params` updates when topology is unchanged), re-run `yacut validate`, and call `open_preview` again.
+   - Note: Direct 「马上修改」 submission requires the conversation-bound right Side Pane (`aux_pane`), not the global sidebar view.
+2. **WorkBuddy (`present_files` right results pane)**:
+   - Call `open_preview(draft_path, resource_root)` to start/reuse the local `yacut preview-server`, load the draft, and retrieve `previewUrl` (`http://127.0.0.1:<port>/?token=<token>`).
+   - Immediately open `previewUrl` in WorkBuddy's right results pane via `present_files([previewUrl])` (do **not** embed an MCP App webview inside the conversation stream).
+   - When the user edits or iterates on `draft.json`, call `open_preview(draft_path, resource_root)` again to hot-load the updated draft on the same running server, then call `present_files([previewUrl])` if the right results pane needs refocusing.
+   - Users can still click/lasso/box-annotate inside the right preview tab and click **「马上修改」** (which copies the formatted edit list to clipboard to paste back into chat).
+3. **Other CLI / IDE Agents (Claude Code, Cursor, Codex)**:
+   - Call `open_preview(draft_path, resource_root)` and share the returned local `previewUrl` with the user (or run `yacut preview-server --draft <draft.json> --resource-root <dir> --static-html <preview.html>`).
 
 ### Step 7 — Compliant Delivery Export & Final Check
 
