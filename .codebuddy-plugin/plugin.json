@@ -27,25 +27,10 @@
           "en": "YACut Video Editor"
         },
         "description": {
-          "zh": "基于本地 YACut 引擎的 AI 多轨音视频剪辑、字幕调色、GPU 特效与审片台（Review Deck）",
-          "en": "Agent-native local video, audio, subtitle, GPU shader editing and YACut Review Deck."
+          "zh": "基于本地 YACut 引擎的 AI 多轨音视频剪辑、字幕调色、GPU 特效与审片台（Review Deck，纯 CLI 驱动，零 MCP 依赖）",
+          "en": "Agent-native local video, audio, subtitle, GPU shader editing and YACut Review Deck (pure CLI, zero MCP required)."
         }
-      },
-      "connectors": [
-        {
-          "id": "yacut-editor.yacut-preview",
-          "name": "yacut-preview",
-          "provider": "yacut",
-          "displayName": {
-            "zh": "YACut 审片台 (Review Deck)",
-            "en": "YACut Review Deck"
-          },
-          "description": {
-            "zh": "启动本地 YACut 渲染引擎，提供实时审片台与画布标注反馈闭环",
-            "en": "Run local YACut engine for real-time Review Deck playback and canvas annotation feedback"
-          }
-        }
-      ]
+      }
     }
   }
 }

@@ -930,7 +930,7 @@ export class StickyNotesController {
 
 export function formatTriggerPromptForAgent(notes: ReviewStickyNote[], draftPath: string): string {
   const filePart = draftPath ? `（${draftPath}）` : '';
-  return `请调用 get_review_notes 查看我在 YACut Review Deck${filePart}中标记的 ${notes.length} 条修改意见，按意见重新剪辑草稿、运行 yacut validate 校验通过后重新加载预览，并调用 clear_review_notes 清空已处理标记。`;
+  return `请获取我在 YACut Review Deck${filePart}中标记的 ${notes.length} 条修改意见（运行 yacut preview notes --json，若当前宿主已连接 MCP 则调用 get_review_notes），按意见重新剪辑草稿、运行 yacut validate 校验通过后重新加载预览，并清空已处理标记（yacut preview clear-notes --json 或 clear_review_notes）。`;
 }
 
 export function formatNotesForAgent(notes: ReviewStickyNote[], draftPath: string): string {

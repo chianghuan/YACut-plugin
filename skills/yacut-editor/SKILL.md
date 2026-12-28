@@ -134,27 +134,27 @@ yacut inspect-video draft.json --resource-root . --at 1500 -o work/check_1500ms.
 
 If **any** check fails, fix the composition/L1 `params` (or honestly report unresolvable source conflicts to the user) and re-inspect **only the affected checkpoint timestamp** (`--at <ms>`) before exporting.
 
-### Step 6.5 — YACut Review Deck & Annotation Feedback Loop (`open_preview` / `get_review_notes`)
+### Step 6.5 — YACut Review Deck & Annotation Feedback Loop
 
 Immediately after `draft.json` passes `yacut validate` (and any visual checkpoint check), **always** open or refresh **YACut Review Deck** so the user can watch real-time playback and leave canvas annotations:
 
-1. **Antigravity (`aux_pane` MCP App)**:
+1. **Antigravity (`aux_pane` MCP App — when `open_preview` MCP tool is available)**:
    - Call `open_preview(draft_path, resource_root)`. Antigravity automatically focuses and updates the right-side **YACut Review Deck** pane (`aux_pane`).
-2. **WorkBuddy (`present_files` right results pane)**:
-   - Call `open_preview(draft_path, resource_root)` to start/reuse the local `yacut preview-server`, load the draft, and retrieve `previewUrl` (`http://127.0.0.1:<port>/?token=<token>`).
-   - Immediately open `previewUrl` in WorkBuddy's right results pane via `present_files([previewUrl])` (do **not** embed an MCP App webview inside the conversation stream).
-3. **Doubao Office (豆包办公) & Other Agents (Trae / Claude Code / Cursor / Codex)**:
-   - **Preferred (when `open_preview` MCP tool is available)**: Call `open_preview(draft_path, resource_root)` to start/reuse the local `yacut preview-server`, load the draft, and get `previewUrl` (`http://127.0.0.1:<port>/?token=<token>`). Open `previewUrl` in the host's right preview/browser panel if supported, or present `previewUrl` directly as a clickable link for the user to open in their browser.
-   - **CLI Fallback (when `open_preview` MCP tool is NOT available in the current session)**: Locate `mcp/preview.html` inside this plugin/skill directory (`../../mcp/preview.html` or `./mcp/preview.html`) and start `yacut preview-server` directly in the background:
+2. **WorkBuddy, Doubao Office (豆包办公), Claude Code, Cursor & Codex (Pure CLI — zero MCP required)**:
+   - Run the single CLI command (auto-spawns or hot-reloads the background `yacut preview-server`, auto-locates `preview.html`, and returns JSON with `preview_url`):
      ```bash
-     yacut preview-server --draft <draft.json> --resource-root <dir> --static-html <path-to-preview.html> --idle-timeout-sec 120
+     yacut preview open <draft.json> --resource-root <dir> --json
      ```
-     Read the first stdout JSON line `{"port":<port>,"token":"<token>","pid":<pid>}` and give the user the live URL `http://127.0.0.1:<port>/?token=<token>` (or open it in the default browser).
-4. **Pulling & Resolving Canvas Review Notes (All Hosts)**:
+   - Read `preview_url` (`http://127.0.0.1:<port>/?token=<token>`) from the JSON output:
+     - **WorkBuddy**: immediately call `present_files([preview_url])` to open Review Deck in WorkBuddy's right results pane.
+     - **Doubao Office (豆包办公) & other agents**: open `preview_url` in the host's right preview/browser pane if supported, or present `preview_url` directly as a clickable link for the user to open in their browser.
+   - *(Optional lifecycle commands: `yacut preview status --json`, `yacut preview stop --json`.)*
+3. **Pulling & Resolving Canvas Review Notes (All Hosts)**:
    - In YACut Review Deck, users can **left-click** (pin), **left-drag** (auto-smoothed closed lasso), or **right-drag / `Shift`+drag** (rectangle) on the video canvas to record edit notes; all notes sync live to the running `yacut preview-server`.
    - Whenever the user clicks **「马上修改」** or asks you to check their review notes:
-     - Call **`get_review_notes`** (MCP tool) to fetch the full structured list (draft path, timecode, pin/box/lasso coordinates & contour, note text). *(In CLI fallback mode without MCP, send `{"type":"get_review_notes"}` over `ws://127.0.0.1:<port>/ws?token=<token>`.)*
-     - Apply the requested edits (preferring L1 `params` when topology is unchanged), re-run `yacut validate`, reload **YACut Review Deck** via `open_preview` (plus `present_files` on WorkBuddy, or WS `{"type":"load",...}` in CLI fallback), and call **`clear_review_notes`** to clear the resolved markers from the canvas.
+     - **Fetch notes**: call **`get_review_notes`** (on Antigravity MCP) or run **`yacut preview notes --json`** (on WorkBuddy / Doubao / CLI agents) to get the full structured list (draft path, timecode, pin/box/lasso coordinates & contour, note text).
+     - **Apply & re-preview**: apply the requested edits (preferring L1 `params` when topology is unchanged), re-run `yacut validate`, and reload Review Deck via `open_preview` (Antigravity) or `yacut preview open <draft.json> --resource-root <dir> --json` (+ `present_files` on WorkBuddy).
+     - **Clear resolved markers**: call **`clear_review_notes`** (Antigravity MCP) or run **`yacut preview clear-notes --json`** (CLI agents).
 
 ### Step 7 — Compliant Delivery Export & Final Check
 

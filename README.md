@@ -64,18 +64,14 @@ YACut-plugin/
 
 ## YACut Review Deck (Live Preview & Annotation Loop)
 
-This plugin ships a unified **YACut Review Deck** powered by the local `yacut preview-server` engine:
+This plugin ships a unified **YACut Review Deck** powered by the local `yacut` engine (`yacut preview` + `yacut preview-server`):
 - **Zero-button direct mouse gestures**:
   - **Left click**: drop a numbered pin sticky note;
   - **Left drag**: freehand lasso (auto-smoothed into a closed Catmull-Rom curve);
   - **Right drag / `Shift` + Left drag**: draw a crisp rectangle region.
-- **Structured feedback loop (`open_preview` / `get_review_notes` / `clear_review_notes`)**:
-  - Notes sync live over localhost WebSocket to `yacut preview-server`.
-  - Clicking **「马上修改」** sends (Antigravity) or copies (WorkBuddy / Doubao / browser) a concise 1-line trigger prompt; the agent calls `get_review_notes`, edits `draft.json`, validates, reloads via `open_preview`, and calls `clear_review_notes`.
-- **Automatic host isolation**:
-  - **Antigravity**: renders natively in the right Side Pane (`aux_pane`) via MCP Apps (`ui://yacut/preview.html`).
-  - **WorkBuddy**: `mcp.json` sets `YACUT_MCP_HOST=workbuddy` (plus `clientInfo` fallback) to strip inline MCP App metadata and open `previewUrl` cleanly in WorkBuddy's right results pane via `present_files([previewUrl])`.
-  - **Doubao Office (豆包办公)**: upload `dist/yacut-editor-plugin.zip` directly via Doubao's **「添加插件」** ZIP uploader (full plugin bundle with `plugin.json`, `mcp.json`, `skills/yacut-editor/`, and `mcp/`); also auto-synced to `~/Doubao/skills/yacut-editor/`.
+- **Zero-MCP CLI architecture for general agents, native MCP App for Antigravity**:
+  - **Antigravity**: uses `mcp/mcp-server.cjs` (MCP App `ui://yacut/preview.html`) to render natively inside Antigravity's right Side Pane (`aux_pane`) with one-click 「马上修改」 message injection (`open_preview` / `get_review_notes` / `clear_review_notes`).
+  - **WorkBuddy, Doubao Office (豆包办公), Claude Code, Cursor & Codex**: **Pure Skill — zero MCP Server, zero Node.js, zero connector setup!** Agents control Review Deck directly via `yacut preview open <draft.json> --resource-root <dir> --json`, `yacut preview notes --json`, and `yacut preview clear-notes --json` (WorkBuddy opens `preview_url` in its right results pane via `present_files([preview_url])`).
 
 ### One-Command Build, Sync & Package Workflow
 
@@ -86,10 +82,11 @@ npm run release
 
 This runs:
 1. `npm run build` — TypeScript check + Vite single-file `preview.html` + esbuild single-file `mcp-server.cjs`;
-2. `npm run sync-plugin` — syncs `mcp/` & `SKILL.md` to repo root, local Antigravity (`~/.gemini/config/plugins/yacut-editor`), local WorkBuddy (`~/.workbuddy/...`), and local Doubao (`~/Doubao/skills/yacut-editor`);
-3. `npm run package` (`scripts/package-release.py`) — validates all JSON manifests and builds clean, cross-platform ZIP bundles under `dist/`:
-   - `dist/yacut-editor-plugin.zip`: full multi-platform plugin ZIP (**verified for Doubao Office「添加插件」ZIP upload**);
-   - `dist/yacut-editor-skill.zip`: standalone `SKILL.md`-root archive.
+2. `npm run sync-plugin` — syncs `mcp/` + `skills/` to repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), and syncs the **pure CLI Skill** (`SKILL.md` + `references/` + `assets/preview.html`, zero MCP) to local WorkBuddy (`~/.workbuddy/...`) and local Doubao (`~/Doubao/skills/yacut-editor`);
+3. `npm run package` (`scripts/package-release.py`) — validates all JSON manifests and builds clean, 100% portable ZIP bundles under `dist/`:
+   - `dist/yacut-editor-skill.zip`: **Universal Pure Skill ZIP** (`SKILL.md` at root + `assets/preview.html`, zero MCP, zero Node.js — for WorkBuddy / Doubao「上传技能」, Claude Code, Cursor, Codex);
+   - `dist/yacut-editor-doubao-plugin.zip`: **Pure-Skill Plugin ZIP** (`plugin.json` + `skills/yacut-editor/`, no `mcp.json`, zero MCP — for Doubao Office「添加插件」& WorkBuddy);
+   - `dist/yacut-editor-plugin.zip`: **Full Antigravity MCP App Plugin ZIP** (includes `mcp/mcp-server.cjs` + `mcp_config.json`).
 
 ---
 
@@ -121,6 +118,6 @@ This runs:
 | **Claude Code Official Directory** | `.claude-plugin/plugin.json` (`claude plugin validate`) | Stub created (MIT); needs full README & portal submission (`claude.ai/directory/manage`) | 🚧 TODO |
 | **Cursor Marketplace** | `.cursor-plugin/plugin.json` | Stub created (**MIT** — satisfies permissive-only policy); needs `~/.cursor/plugins/local` test & manual review (`cursor.com/marketplace/publish`) | 🚧 TODO |
 | **OpenAI Plugin Directory** (Codex / ChatGPT) | `plugin.json` + `.agents/plugins/marketplace.json` + clean ZIP | Stub created (MIT); needs org/identity verification & reviewer test prompts | 🚧 TODO |
-| **Tencent WorkBuddy / CodeBuddy** | `.codebuddy-plugin/plugin.json` + `mcp.json` + `mcp/` + `ai.workbuddy/` | ✅ Validated (`validate_plugin.py`) & registered locally; host-isolated `present_files` Review Deck + `get_review_notes` | Local ready; `open.workbuddy.cn` pending |
-| **Doubao Office (豆包办公) & Trae IDE** | `dist/yacut-editor-plugin.zip` (full plugin ZIP upload) / `skills/yacut-editor/` | ✅ Verified (`yacut-editor-plugin.zip` uploads cleanly in Doubao Office) | Local ready |
+| **Tencent WorkBuddy / CodeBuddy** | `dist/yacut-editor-skill.zip` / `.codebuddy-plugin/plugin.json` + `skills/` | ✅ Pure CLI Skill (zero MCP / zero Node.js); `yacut preview open` + `present_files` right-pane Review Deck | Local ready; `open.workbuddy.cn` pending |
+| **Doubao Office (豆包办公) & Trae IDE** | `dist/yacut-editor-doubao-plugin.zip` / `dist/yacut-editor-skill.zip` | ✅ Pure CLI Skill (zero MCP / zero Node.js; 100% portable ZIP for 「添加插件」/「上传技能」) | Local ready |
 | **ByteDance Doubao App / Coze Store** *(Phase 2 Cloud)* | Cloud HTTPS API / Remote MCP Server + OpenAPI Schema | Not started — cloud sandbox cannot invoke local `yacut` CLI; requires hosted headless Linux backend & real-name verification | ⏳ Phase 2 TODO |

@@ -11,6 +11,9 @@ const distDir = path.join(webPreviewRoot, 'dist');
 
 const htmlSrc = path.join(distDir, 'preview.html');
 const mcpSrc = path.join(distDir, 'mcp-server.cjs');
+const skillDirSrc = path.join(repoRoot, 'skills', 'yacut-editor');
+const skillMdSrc = path.join(skillDirSrc, 'SKILL.md');
+const rulesSrc = path.join(repoRoot, 'rules', 'AGENTS.md');
 
 for (const file of [htmlSrc, mcpSrc]) {
   if (!fs.existsSync(file)) {
@@ -30,22 +33,47 @@ function copyPair(targetMcpDir, label) {
   console.log(`[${label}] Synced preview.html (${htmlKiB} KiB) & mcp-server.cjs (${mcpKiB} KiB) -> ${targetMcpDir}`);
 }
 
-// 1. Always update repo root mcp/ outputs.
-copyPair(path.join(repoRoot, 'mcp'), 'repo');
+function copyDirRecursive(srcDir, dstDir) {
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const src = path.join(srcDir, entry.name);
+    const dst = path.join(dstDir, entry.name);
+    if (entry.isDirectory()) {
+      copyDirRecursive(src, dst);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(src, dst);
+    }
+  }
+}
 
-// 2. Sync to local Antigravity plugin if present.
+function syncPureSkill(targetSkillDir, label) {
+  copyDirRecursive(skillDirSrc, targetSkillDir);
+  const assetsDir = path.join(targetSkillDir, 'assets');
+  fs.mkdirSync(assetsDir, { recursive: true });
+  fs.copyFileSync(htmlSrc, path.join(assetsDir, 'preview.html'));
+  const htmlKiB = (fs.statSync(path.join(assetsDir, 'preview.html')).size / 1024).toFixed(1);
+  console.log(`[${label}] Synced pure skill + assets/preview.html (${htmlKiB} KiB) -> ${targetSkillDir}`);
+}
+
+// 1. Always update repo root mcp/ outputs and skill assets/preview.html.
+copyPair(path.join(repoRoot, 'mcp'), 'repo');
+fs.mkdirSync(path.join(skillDirSrc, 'assets'), { recursive: true });
+fs.copyFileSync(htmlSrc, path.join(skillDirSrc, 'assets', 'preview.html'));
+
+// 2. Sync to local Antigravity plugin (MCP App + Skill + Rules) if present.
 const home = os.homedir();
 const agyPluginDir = path.join(home, '.gemini', 'config', 'plugins', 'yacut-editor');
 if (fs.existsSync(agyPluginDir)) {
   copyPair(path.join(agyPluginDir, 'mcp'), 'antigravity');
-  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
-  const skillDst = path.join(agyPluginDir, 'skills', 'yacut-editor', 'SKILL.md');
-  if (fs.existsSync(skillSrc) && fs.existsSync(path.dirname(skillDst))) {
-    fs.copyFileSync(skillSrc, skillDst);
+  if (fs.existsSync(skillMdSrc) && fs.existsSync(path.join(agyPluginDir, 'skills', 'yacut-editor'))) {
+    copyDirRecursive(skillDirSrc, path.join(agyPluginDir, 'skills', 'yacut-editor'));
+  }
+  if (fs.existsSync(rulesSrc) && fs.existsSync(path.join(agyPluginDir, 'rules'))) {
+    fs.copyFileSync(rulesSrc, path.join(agyPluginDir, 'rules', 'AGENTS.md'));
   }
 }
 
-// 3. Sync to local WorkBuddy plugin & user-level skill/mcp if present.
+// 3. Sync pure CLI Skill to local WorkBuddy (zero MCP required).
 const wbRoot = path.join(home, '.workbuddy');
 const wbPluginDir = path.join(
   wbRoot,
@@ -55,43 +83,43 @@ const wbPluginDir = path.join(
   'yacut-editor',
 );
 if (fs.existsSync(wbPluginDir)) {
-  copyPair(path.join(wbPluginDir, 'mcp'), 'workbuddy-plugin');
-  fs.copyFileSync(path.join(repoRoot, 'mcp.json'), path.join(wbPluginDir, 'mcp.json'));
-  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
-  const wbPluginSkillDst = path.join(wbPluginDir, 'skills', 'yacut-editor', 'SKILL.md');
-  if (fs.existsSync(skillSrc) && fs.existsSync(path.dirname(wbPluginSkillDst))) {
-    fs.copyFileSync(skillSrc, wbPluginSkillDst);
+  syncPureSkill(path.join(wbPluginDir, 'skills', 'yacut-editor'), 'workbuddy-plugin');
+  fs.copyFileSync(
+    path.join(repoRoot, '.codebuddy-plugin', 'plugin.json'),
+    path.join(wbPluginDir, '.codebuddy-plugin', 'plugin.json'),
+  );
+  // Remove legacy MCP files from local WorkBuddy plugin so no STDIO connector is created.
+  const wbPluginMcpJson = path.join(wbPluginDir, 'mcp.json');
+  if (fs.existsSync(wbPluginMcpJson)) {
+    fs.rmSync(wbPluginMcpJson, { force: true });
+  }
+  const wbPluginMcpDir = path.join(wbPluginDir, 'mcp');
+  if (fs.existsSync(wbPluginMcpDir)) {
+    fs.rmSync(wbPluginMcpDir, { recursive: true, force: true });
   }
 }
-const wbUserSkillDst = path.join(wbRoot, 'skills', 'yacut-editor', 'SKILL.md');
-if (fs.existsSync(path.dirname(wbUserSkillDst))) {
-  fs.copyFileSync(path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md'), wbUserSkillDst);
-  console.log(`[workbuddy-user-skill] Synced SKILL.md -> ${wbUserSkillDst}`);
+const wbUserSkillDir = path.join(wbRoot, 'skills', 'yacut-editor');
+if (fs.existsSync(path.join(wbRoot, 'skills'))) {
+  syncPureSkill(wbUserSkillDir, 'workbuddy-user-skill');
 }
+// Remove legacy yacut-preview entry from ~/.workbuddy/mcp.json if present.
 const wbUserMcpPath = path.join(wbRoot, 'mcp.json');
 if (fs.existsSync(wbUserMcpPath)) {
   try {
     const cfg = JSON.parse(fs.readFileSync(wbUserMcpPath, 'utf8'));
     if (cfg?.mcpServers?.['yacut-preview']) {
-      cfg.mcpServers['yacut-preview'].env = {
-        ...(cfg.mcpServers['yacut-preview'].env ?? {}),
-        YACUT_MCP_HOST: 'workbuddy',
-      };
+      delete cfg.mcpServers['yacut-preview'];
       fs.writeFileSync(wbUserMcpPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-      console.log(`[workbuddy-user-mcp] Updated YACUT_MCP_HOST=workbuddy in ${wbUserMcpPath}`);
+      console.log(`[workbuddy-user-mcp] Removed legacy yacut-preview MCP entry from ${wbUserMcpPath}`);
     }
   } catch (err) {
     console.warn(`[workbuddy-user-mcp] Skipped updating ${wbUserMcpPath}:`, err);
   }
 }
 
-// 4. Sync to local Doubao Office skills folder if present.
+// 4. Sync pure CLI Skill to local Doubao Office skills folder if present.
 const doubaoSkillsDir = path.join(home, 'Doubao', 'skills');
 if (fs.existsSync(doubaoSkillsDir)) {
   const doubaoTarget = path.join(doubaoSkillsDir, 'yacut-editor');
-  copyPair(path.join(doubaoTarget, 'mcp'), 'doubao');
-  const skillSrc = path.join(repoRoot, 'skills', 'yacut-editor', 'SKILL.md');
-  if (fs.existsSync(skillSrc)) {
-    fs.copyFileSync(skillSrc, path.join(doubaoTarget, 'SKILL.md'));
-  }
+  syncPureSkill(doubaoTarget, 'doubao');
 }
