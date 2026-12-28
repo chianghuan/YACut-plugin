@@ -1,0 +1,320 @@
+import {
+  buildClosedSmoothSvgPath,
+  buildOpenPolylineSvgPath,
+  normalizeRect,
+} from './lasso_geometry';
+import {
+  shapeLabel,
+  type ActiveDrawState,
+  type DraftPopoverState,
+  type NormPoint,
+  type NormRect,
+  type ReviewStickyNote,
+} from './sticky_notes_types';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export type NormToPxFn = (normX: number, normY: number) => { x: number; y: number };
+
+export function renderStickySvg(params: {
+  svgEl: SVGSVGElement;
+  loaded: boolean;
+  notes: ReviewStickyNote[];
+  popoverState: DraftPopoverState | null;
+  activeDraw: ActiveDrawState | null;
+  toStagePx: NormToPxFn;
+  onEditNote: (note: ReviewStickyNote) => void;
+}): void {
+  const { svgEl, loaded, notes, popoverState, activeDraw, toStagePx, onEditNote } = params;
+  svgEl.innerHTML = '';
+  if (!loaded) return;
+
+  const addRectEl = (rect: NormRect, cls: string, onClick?: () => void) => {
+    const tl = toStagePx(rect.x1, rect.y1);
+    const br = toStagePx(rect.x2, rect.y2);
+    const el = document.createElementNS(SVG_NS, 'rect');
+    el.setAttribute('x', tl.x.toFixed(1));
+    el.setAttribute('y', tl.y.toFixed(1));
+    el.setAttribute('width', Math.max(1, br.x - tl.x).toFixed(1));
+    el.setAttribute('height', Math.max(1, br.y - tl.y).toFixed(1));
+    el.setAttribute('rx', '4');
+    el.setAttribute('class', cls);
+    if (onClick) {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        onClick();
+      });
+    }
+    svgEl.appendChild(el);
+  };
+
+  const addClosedCurveEl = (contour: NormPoint[], cls: string, onClick?: () => void) => {
+    const pxPts = contour.map((p) => toStagePx(p.x, p.y));
+    const d = buildClosedSmoothSvgPath(pxPts);
+    if (!d) return;
+    const el = document.createElementNS(SVG_NS, 'path');
+    el.setAttribute('d', d);
+    el.setAttribute('class', cls);
+    if (onClick) {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        onClick();
+      });
+    }
+    svgEl.appendChild(el);
+  };
+
+  // 1. Committed rect & lasso shapes.
+  notes.forEach((note) => {
+    const openEdit = () => onEditNote(note);
+    if (note.shape === 'rect' && note.rect) {
+      addRectEl(note.rect, 'sticky-shape sticky-shape-hit', openEdit);
+    } else if (note.shape === 'lasso' && note.contour && note.contour.length >= 3) {
+      addClosedCurveEl(note.contour, 'sticky-shape sticky-shape-hit', openEdit);
+    }
+  });
+
+  // 2. Pending (popover open, not yet saved) shape preview.
+  if (popoverState && popoverState.mode === 'create') {
+    if (popoverState.shape === 'rect' && popoverState.rect) {
+      addRectEl(popoverState.rect, 'sticky-shape sticky-shape-draft');
+    } else if (popoverState.shape === 'lasso' && popoverState.contour && popoverState.contour.length >= 3) {
+      addClosedCurveEl(popoverState.contour, 'sticky-shape sticky-shape-draft');
+    }
+  }
+
+  // 3. Active in-progress drag preview.
+  if (activeDraw && activeDraw.startedDragging) {
+    if (activeDraw.shape === 'rect') {
+      const rect = normalizeRect(activeDraw.start, activeDraw.current);
+      addRectEl(rect, 'sticky-shape sticky-shape-active');
+    } else if (activeDraw.rawPoints.length >= 2) {
+      const pxPts = activeDraw.rawPoints.map((p) => toStagePx(p.x, p.y));
+      const d = buildOpenPolylineSvgPath(pxPts);
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'sticky-lasso-live');
+      svgEl.appendChild(path);
+    }
+  }
+}
+
+export function renderStickyPins(params: {
+  layerEl: HTMLElement;
+  loaded: boolean;
+  notes: ReviewStickyNote[];
+  toStagePx: NormToPxFn;
+  onEditNote: (note: ReviewStickyNote) => void;
+}): void {
+  const { layerEl, loaded, notes, toStagePx, onEditNote } = params;
+  layerEl.querySelectorAll('.sticky-pin').forEach((el) => el.remove());
+  if (!loaded) return;
+
+  notes.forEach((note, idx) => {
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = `sticky-pin sticky-pin-${note.shape}`;
+    pin.textContent = String(idx + 1);
+    pin.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}] ${note.text}`;
+    const { x, y } = toStagePx(note.normX, note.normY);
+    pin.style.left = `${Math.round(x)}px`;
+    pin.style.top = `${Math.round(y)}px`;
+
+    pin.addEventListener('click', (ev: MouseEvent) => {
+      ev.stopPropagation();
+      onEditNote(note);
+    });
+
+    layerEl.appendChild(pin);
+  });
+}
+
+export function renderScrubberNoteMarkers(params: {
+  scrubberMarkersEl: HTMLElement;
+  durationNs: number;
+  notes: ReviewStickyNote[];
+}): void {
+  const { scrubberMarkersEl, durationNs, notes } = params;
+  scrubberMarkersEl.innerHTML = '';
+  if (durationNs <= 0 || notes.length === 0) return;
+
+  notes.forEach((note, idx) => {
+    const dot = document.createElement('span');
+    dot.className = 'scrubber-note-dot';
+    const pct = Math.min(100, Math.max(0, (note.ptsNs / durationNs) * 100));
+    dot.style.left = `${pct}%`;
+    dot.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}] ${note.text}`;
+    scrubberMarkersEl.appendChild(dot);
+  });
+}
+
+export function renderNotesDrawer(params: {
+  notesDrawerEl: HTMLElement;
+  drawerOpen: boolean;
+  notes: ReviewStickyNote[];
+  onClearAll: () => void;
+  onSelectNote: (note: ReviewStickyNote) => void;
+  onDeleteNote: (noteId: string) => void;
+}): void {
+  const { notesDrawerEl, drawerOpen, notes, onClearAll, onSelectNote, onDeleteNote } = params;
+  if (!drawerOpen || notes.length === 0) {
+    notesDrawerEl.hidden = true;
+    notesDrawerEl.innerHTML = '';
+    return;
+  }
+
+  notesDrawerEl.hidden = false;
+  notesDrawerEl.innerHTML = '';
+
+  const header = document.createElement('div');
+  header.className = 'notes-drawer-header';
+  header.innerHTML = `
+    <span>已记录的修改意见 (${notes.length})</span>
+    <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">清空</button>
+  `;
+  header.querySelector('[data-action="clear-all"]')?.addEventListener('click', onClearAll);
+  notesDrawerEl.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = 'notes-drawer-list';
+  notes.forEach((note, idx) => {
+    const item = document.createElement('div');
+    item.className = 'notes-drawer-item';
+
+    const body = document.createElement('button');
+    body.type = 'button';
+    body.className = 'notes-drawer-item-body';
+    body.innerHTML = `
+      <span class="notes-drawer-badge">#${idx + 1}</span>
+      <span class="notes-drawer-kind">${shapeLabel(note.shape)}</span>
+      <span class="notes-drawer-tc">${note.timecode}</span>
+      <span class="notes-drawer-text"></span>
+    `;
+    (body.querySelector('.notes-drawer-text') as HTMLElement).textContent = note.text;
+    body.addEventListener('click', () => onSelectNote(note));
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'sticky-close-btn';
+    del.textContent = '×';
+    del.title = '删除';
+    del.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      onDeleteNote(note.id);
+    });
+
+    item.appendChild(body);
+    item.appendChild(del);
+    list.appendChild(item);
+  });
+  notesDrawerEl.appendChild(list);
+}
+
+export function createStickyPopoverDom(params: {
+  state: DraftPopoverState;
+  noteNumber: number;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+  onDelete: () => void;
+}): { pop: HTMLElement; textarea: HTMLTextAreaElement } {
+  const { state, noteNumber, onSave, onCancel, onDelete } = params;
+  const pop = document.createElement('div');
+  pop.className = 'sticky-popover';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', '编辑意见便利贴');
+
+  let geoText: string;
+  if (state.rect && (state.shape === 'rect' || state.shape === 'lasso')) {
+    const cx = Math.round(((state.rect.x1 + state.rect.x2) / 2) * 100);
+    const cy = Math.round(((state.rect.y1 + state.rect.y2) / 2) * 100);
+    const rw = Math.round((state.rect.x2 - state.rect.x1) * 100);
+    const rh = Math.round((state.rect.y2 - state.rect.y1) * 100);
+    geoText = `${shapeLabel(state.shape)} · 中心(${cx}%,${cy}%) ${rw}%×${rh}%`;
+  } else {
+    const pctX = Math.round(state.normX * 100);
+    const pctY = Math.round(state.normY * 100);
+    geoText = `点选 · (${pctX}%, ${pctY}%)`;
+  }
+
+  pop.innerHTML = `
+    <div class="sticky-popover-header">
+      <span class="sticky-popover-meta">#${noteNumber} · ${state.timecode} · ${geoText}</span>
+      <button type="button" class="sticky-close-btn" aria-label="关闭">×</button>
+    </div>
+    <textarea class="sticky-textarea" rows="3" placeholder="输入编辑意见…（Enter 记录，Shift+Enter 换行）"></textarea>
+    <div class="sticky-popover-actions">
+      ${state.mode === 'edit' ? '<button type="button" class="sticky-btn sticky-btn-danger" data-action="delete">删除</button>' : '<span></span>'}
+      <div class="sticky-popover-actions-right">
+        <button type="button" class="sticky-btn" data-action="cancel">取消</button>
+        <button type="button" class="sticky-btn sticky-btn-primary" data-action="save">记录</button>
+      </div>
+    </div>
+  `;
+
+  const textarea = pop.querySelector('.sticky-textarea') as HTMLTextAreaElement;
+  textarea.value = state.initialText;
+
+  const submit = () => {
+    const text = textarea.value.trim();
+    if (!text) {
+      textarea.focus();
+      return;
+    }
+    onSave(text);
+  };
+
+  pop.querySelector('.sticky-close-btn')?.addEventListener('click', onCancel);
+  pop.querySelector('[data-action="cancel"]')?.addEventListener('click', onCancel);
+  pop.querySelector('[data-action="save"]')?.addEventListener('click', submit);
+  pop.querySelector('[data-action="delete"]')?.addEventListener('click', onDelete);
+
+  textarea.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      submit();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      onCancel();
+    }
+  });
+
+  return { pop, textarea };
+}
+
+export function positionStickyPopover(
+  pop: HTMLElement,
+  stageRect: DOMRect,
+  anchorPx: { x: number; y: number },
+): void {
+  const popW = pop.offsetWidth || 276;
+  const popH = pop.offsetHeight || 156;
+  const pad = 10;
+
+  let left = anchorPx.x + 14;
+  if (left + popW + pad > stageRect.width) {
+    left = anchorPx.x - popW - 14;
+  }
+  left = Math.max(pad, Math.min(stageRect.width - popW - pad, left));
+
+  let top = anchorPx.y - 16;
+  if (top + popH + pad > stageRect.height) {
+    top = stageRect.height - popH - pad;
+  }
+  top = Math.max(pad, top);
+
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+export function isIgnoredStageTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return true;
+  return Boolean(
+    el.closest('#empty-state') ||
+      el.closest('.sticky-pin') ||
+      el.closest('.sticky-popover') ||
+      el.closest('.notes-drawer') ||
+      el.closest('.agent-status-bar') ||
+      el.closest('.sticky-shape-hit'),
+  );
+}

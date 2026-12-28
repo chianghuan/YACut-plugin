@@ -1,4 +1,7 @@
-import './style.css';
+import './styles/base.css';
+import './styles/controls.css';
+import './styles/sticky_notes.css';
+import './styles/overlays.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import { PreviewControls } from './controls';

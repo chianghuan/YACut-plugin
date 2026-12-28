@@ -2,7 +2,14 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import WebSocket from 'ws';
+import {
+  sendWsCommand,
+  sendWsReviewNotesCommand,
+  type PreviewStateResponse,
+  type ReviewNotesResponse,
+} from './ws_rpc';
+
+export type { PreviewStateResponse, ReviewNotesResponse } from './ws_rpc';
 
 export interface DaemonHandshake {
   port: number;
@@ -20,32 +27,8 @@ export interface DaemonConnection {
   resourceRoot?: string;
 }
 
-export interface PreviewStateResponse {
-  type: 'state';
-  loaded: boolean;
-  draft_path: string;
-  resource_root: string;
-  duration_ns: number;
-  fps: number;
-  width: number;
-  height: number;
-  state: string;
-  pts_ns: number;
-  volume: number;
-  muted: boolean;
-  error: string | null;
-}
-
-export interface ReviewNotesResponse {
-  type: 'review_notes';
-  draft_path: string;
-  resource_root: string;
-  notes: Array<Record<string, unknown>>;
-}
-
 const DEFAULT_IDLE_TIMEOUT_SEC = 20;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
-const WS_COMMAND_TIMEOUT_MS = 8_000;
 
 export function resolveYacutBinary(): string {
   const envBin = process.env.YACUT_BIN?.trim();
@@ -224,7 +207,9 @@ export class DaemonManager {
         if (settled) return;
         settled = true;
         this.killChildImmediate();
-        reject(new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim()));
+        reject(
+          new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim()),
+        );
       }, HANDSHAKE_TIMEOUT_MS);
 
       const rl = readline.createInterface({ input: proc.stdout });
@@ -311,7 +296,7 @@ export class DaemonManager {
 
     let state: PreviewStateResponse | null = null;
     try {
-      state = await this.sendWsCommand(conn.wsUrl, cmd, true);
+      state = await sendWsCommand(conn.wsUrl, cmd, true);
     } catch (err) {
       process.stderr.write(
         `[yacut-preview] load command warning: ${err instanceof Error ? err.message : String(err)}\n`,
@@ -337,7 +322,7 @@ export class DaemonManager {
 
     if (conn) {
       try {
-        await this.sendWsCommand(conn.wsUrl, { type: 'shutdown' }, false);
+        await sendWsCommand(conn.wsUrl, { type: 'shutdown' }, false);
       } catch {
         // Proceed to close stdin / kill.
       }
@@ -383,160 +368,24 @@ export class DaemonManager {
     return true;
   }
 
-  public async getReviewNotes(): Promise<ReviewNotesResponse> {
-    const conn = this.getCurrentConnection();
-    if (!conn) {
-      return {
-        type: 'review_notes',
-        draft_path: this.lastDraftPath ?? '',
-        resource_root: this.lastResourceRoot ?? '',
-        notes: [],
-      };
-    }
-    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: 'get_review_notes' });
-  }
-
-  public async clearReviewNotes(): Promise<ReviewNotesResponse> {
-    const conn = this.getCurrentConnection();
-    if (!conn) {
-      return {
-        type: 'review_notes',
-        draft_path: this.lastDraftPath ?? '',
-        resource_root: this.lastResourceRoot ?? '',
-        notes: [],
-      };
-    }
-    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: 'clear_review_notes' });
-  }
-
-  private sendWsReviewNotesCommand(
-    wsUrl: string,
-    cmd: Record<string, unknown>,
-  ): Promise<ReviewNotesResponse> {
-    const empty: ReviewNotesResponse = {
+  private emptyReviewNotes(): ReviewNotesResponse {
+    return {
       type: 'review_notes',
       draft_path: this.lastDraftPath ?? '',
       resource_root: this.lastResourceRoot ?? '',
       notes: [],
     };
-    return new Promise<ReviewNotesResponse>((resolve, reject) => {
-      const ws = new WebSocket(wsUrl);
-      let settled = false;
-      let sent = false;
-
-      const finish = (res: ReviewNotesResponse, err?: Error) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try {
-          ws.close();
-        } catch {
-          // Ignore.
-        }
-        if (err) reject(err);
-        else resolve(res);
-      };
-
-      const timer = setTimeout(() => finish(empty), WS_COMMAND_TIMEOUT_MS);
-
-      ws.on('open', () => {
-        sent = true;
-        ws.send(JSON.stringify(cmd));
-      });
-
-      ws.on('message', (data: WebSocket.RawData, isBinary: boolean) => {
-        if (isBinary || !sent) return;
-        try {
-          const parsed = JSON.parse(data.toString('utf8')) as Partial<ReviewNotesResponse>;
-          if (parsed && parsed.type === 'review_notes' && Array.isArray(parsed.notes)) {
-            if (cmd.type === 'clear_review_notes' && parsed.notes.length > 0) {
-              // Ignore initial pre-clear review_notes pushed on connect; wait for post-clear broadcast.
-              return;
-            }
-            finish({
-              type: 'review_notes',
-              draft_path: typeof parsed.draft_path === 'string' ? parsed.draft_path : '',
-              resource_root: typeof parsed.resource_root === 'string' ? parsed.resource_root : '',
-              notes: parsed.notes,
-            });
-          }
-        } catch {
-          // Ignore non-JSON.
-        }
-      });
-
-      ws.on('error', (err: Error) => finish(empty, err));
-      ws.on('close', () => {
-        if (!settled) finish(empty);
-      });
-    });
   }
 
-  private sendWsCommand(
-    wsUrl: string,
-    cmd: Record<string, unknown>,
-    waitForState: boolean,
-  ): Promise<PreviewStateResponse | null> {
-    return new Promise<PreviewStateResponse | null>((resolve, reject) => {
-      const ws = new WebSocket(wsUrl);
-      let settled = false;
-      let lastState: PreviewStateResponse | null = null;
-      let sent = false;
+  public async getReviewNotes(): Promise<ReviewNotesResponse> {
+    const conn = this.getCurrentConnection();
+    if (!conn) return this.emptyReviewNotes();
+    return sendWsReviewNotesCommand(conn.wsUrl, { type: 'get_review_notes' }, this.emptyReviewNotes());
+  }
 
-      const finish = (state: PreviewStateResponse | null, err?: Error) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try {
-          ws.close();
-        } catch {
-          // Ignore.
-        }
-        if (err) reject(err);
-        else resolve(state);
-      };
-
-      const timer = setTimeout(() => {
-        finish(lastState);
-      }, WS_COMMAND_TIMEOUT_MS);
-
-      ws.on('open', () => {
-        sent = true;
-        ws.send(JSON.stringify(cmd));
-        if (!waitForState) {
-          setTimeout(() => finish(null), 100);
-        }
-      });
-
-      ws.on('message', (data: WebSocket.RawData, isBinary: boolean) => {
-        if (isBinary || !sent) return;
-        try {
-          const parsed = JSON.parse(data.toString('utf8')) as PreviewStateResponse;
-          if (parsed && parsed.type === 'state') {
-            lastState = parsed;
-            if (cmd.type === 'load') {
-              // Skip unsolicited pre-load empty state if sent on connect.
-              if (parsed.loaded || parsed.error !== null || (parsed.draft_path && parsed.draft_path.length > 0)) {
-                finish(parsed);
-              }
-            } else {
-              finish(parsed);
-            }
-          }
-        } catch {
-          // Ignore non-JSON.
-        }
-      });
-
-      ws.on('error', (err: Error) => {
-        finish(null, err);
-      });
-
-      ws.on('close', () => {
-        if (!settled) {
-          finish(lastState);
-        }
-      });
-    });
+  public async clearReviewNotes(): Promise<ReviewNotesResponse> {
+    const conn = this.getCurrentConnection();
+    if (!conn) return this.emptyReviewNotes();
+    return sendWsReviewNotesCommand(conn.wsUrl, { type: 'clear_review_notes' }, this.emptyReviewNotes());
   }
 }

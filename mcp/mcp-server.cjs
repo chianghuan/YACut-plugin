@@ -20981,10 +20981,111 @@ var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
 var wrapper_default = import_websocket.default;
 
+// mcp/ws_rpc.ts
+var WS_COMMAND_TIMEOUT_MS = 8e3;
+function sendWsCommand(wsUrl, cmd, waitForState) {
+  return new Promise((resolve, reject) => {
+    const ws = new wrapper_default(wsUrl);
+    let settled = false;
+    let lastState = null;
+    let sent = false;
+    const finish = (state, err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        ws.close();
+      } catch {
+      }
+      if (err) reject(err);
+      else resolve(state);
+    };
+    const timer = setTimeout(() => {
+      finish(lastState);
+    }, WS_COMMAND_TIMEOUT_MS);
+    ws.on("open", () => {
+      sent = true;
+      ws.send(JSON.stringify(cmd));
+      if (!waitForState) {
+        setTimeout(() => finish(null), 100);
+      }
+    });
+    ws.on("message", (data, isBinary) => {
+      if (isBinary || !sent) return;
+      try {
+        const parsed = JSON.parse(data.toString("utf8"));
+        if (parsed && parsed.type === "state") {
+          lastState = parsed;
+          if (cmd.type === "load") {
+            if (parsed.loaded || parsed.error !== null || parsed.draft_path && parsed.draft_path.length > 0) {
+              finish(parsed);
+            }
+          } else {
+            finish(parsed);
+          }
+        }
+      } catch {
+      }
+    });
+    ws.on("error", (err) => {
+      finish(null, err);
+    });
+    ws.on("close", () => {
+      if (!settled) {
+        finish(lastState);
+      }
+    });
+  });
+}
+function sendWsReviewNotesCommand(wsUrl, cmd, emptyFallback) {
+  return new Promise((resolve, reject) => {
+    const ws = new wrapper_default(wsUrl);
+    let settled = false;
+    let sent = false;
+    const finish = (res, err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        ws.close();
+      } catch {
+      }
+      if (err) reject(err);
+      else resolve(res);
+    };
+    const timer = setTimeout(() => finish(emptyFallback), WS_COMMAND_TIMEOUT_MS);
+    ws.on("open", () => {
+      sent = true;
+      ws.send(JSON.stringify(cmd));
+    });
+    ws.on("message", (data, isBinary) => {
+      if (isBinary || !sent) return;
+      try {
+        const parsed = JSON.parse(data.toString("utf8"));
+        if (parsed && parsed.type === "review_notes" && Array.isArray(parsed.notes)) {
+          if (cmd.type === "clear_review_notes" && parsed.notes.length > 0) {
+            return;
+          }
+          finish({
+            type: "review_notes",
+            draft_path: typeof parsed.draft_path === "string" ? parsed.draft_path : "",
+            resource_root: typeof parsed.resource_root === "string" ? parsed.resource_root : "",
+            notes: parsed.notes
+          });
+        }
+      } catch {
+      }
+    });
+    ws.on("error", (err) => finish(emptyFallback, err));
+    ws.on("close", () => {
+      if (!settled) finish(emptyFallback);
+    });
+  });
+}
+
 // mcp/daemon_manager.ts
 var DEFAULT_IDLE_TIMEOUT_SEC = 20;
 var HANDSHAKE_TIMEOUT_MS = 15e3;
-var WS_COMMAND_TIMEOUT_MS = 8e3;
 function resolveYacutBinary() {
   const envBin = process.env.YACUT_BIN?.trim();
   if (envBin && import_node_fs.default.existsSync(envBin)) {
@@ -21136,7 +21237,9 @@ var DaemonManager = class {
         if (settled) return;
         settled = true;
         this.killChildImmediate();
-        reject(new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim()));
+        reject(
+          new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim())
+        );
       }, HANDSHAKE_TIMEOUT_MS);
       const rl = import_node_readline.default.createInterface({ input: proc.stdout });
       rl.on("line", (line) => {
@@ -21206,7 +21309,7 @@ var DaemonManager = class {
     }
     let state = null;
     try {
-      state = await this.sendWsCommand(conn.wsUrl, cmd, true);
+      state = await sendWsCommand(conn.wsUrl, cmd, true);
     } catch (err) {
       process.stderr.write(
         `[yacut-preview] load command warning: ${err instanceof Error ? err.message : String(err)}
@@ -21229,7 +21332,7 @@ var DaemonManager = class {
     const proc = this.child;
     if (conn) {
       try {
-        await this.sendWsCommand(conn.wsUrl, { type: "shutdown" }, false);
+        await sendWsCommand(conn.wsUrl, { type: "shutdown" }, false);
       } catch {
       }
     }
@@ -21267,134 +21370,23 @@ var DaemonManager = class {
     this.shuttingDown = false;
     return true;
   }
-  async getReviewNotes() {
-    const conn = this.getCurrentConnection();
-    if (!conn) {
-      return {
-        type: "review_notes",
-        draft_path: this.lastDraftPath ?? "",
-        resource_root: this.lastResourceRoot ?? "",
-        notes: []
-      };
-    }
-    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: "get_review_notes" });
-  }
-  async clearReviewNotes() {
-    const conn = this.getCurrentConnection();
-    if (!conn) {
-      return {
-        type: "review_notes",
-        draft_path: this.lastDraftPath ?? "",
-        resource_root: this.lastResourceRoot ?? "",
-        notes: []
-      };
-    }
-    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: "clear_review_notes" });
-  }
-  sendWsReviewNotesCommand(wsUrl, cmd) {
-    const empty = {
+  emptyReviewNotes() {
+    return {
       type: "review_notes",
       draft_path: this.lastDraftPath ?? "",
       resource_root: this.lastResourceRoot ?? "",
       notes: []
     };
-    return new Promise((resolve, reject) => {
-      const ws = new wrapper_default(wsUrl);
-      let settled = false;
-      let sent = false;
-      const finish = (res, err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try {
-          ws.close();
-        } catch {
-        }
-        if (err) reject(err);
-        else resolve(res);
-      };
-      const timer = setTimeout(() => finish(empty), WS_COMMAND_TIMEOUT_MS);
-      ws.on("open", () => {
-        sent = true;
-        ws.send(JSON.stringify(cmd));
-      });
-      ws.on("message", (data, isBinary) => {
-        if (isBinary || !sent) return;
-        try {
-          const parsed = JSON.parse(data.toString("utf8"));
-          if (parsed && parsed.type === "review_notes" && Array.isArray(parsed.notes)) {
-            if (cmd.type === "clear_review_notes" && parsed.notes.length > 0) {
-              return;
-            }
-            finish({
-              type: "review_notes",
-              draft_path: typeof parsed.draft_path === "string" ? parsed.draft_path : "",
-              resource_root: typeof parsed.resource_root === "string" ? parsed.resource_root : "",
-              notes: parsed.notes
-            });
-          }
-        } catch {
-        }
-      });
-      ws.on("error", (err) => finish(empty, err));
-      ws.on("close", () => {
-        if (!settled) finish(empty);
-      });
-    });
   }
-  sendWsCommand(wsUrl, cmd, waitForState) {
-    return new Promise((resolve, reject) => {
-      const ws = new wrapper_default(wsUrl);
-      let settled = false;
-      let lastState = null;
-      let sent = false;
-      const finish = (state, err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try {
-          ws.close();
-        } catch {
-        }
-        if (err) reject(err);
-        else resolve(state);
-      };
-      const timer = setTimeout(() => {
-        finish(lastState);
-      }, WS_COMMAND_TIMEOUT_MS);
-      ws.on("open", () => {
-        sent = true;
-        ws.send(JSON.stringify(cmd));
-        if (!waitForState) {
-          setTimeout(() => finish(null), 100);
-        }
-      });
-      ws.on("message", (data, isBinary) => {
-        if (isBinary || !sent) return;
-        try {
-          const parsed = JSON.parse(data.toString("utf8"));
-          if (parsed && parsed.type === "state") {
-            lastState = parsed;
-            if (cmd.type === "load") {
-              if (parsed.loaded || parsed.error !== null || parsed.draft_path && parsed.draft_path.length > 0) {
-                finish(parsed);
-              }
-            } else {
-              finish(parsed);
-            }
-          }
-        } catch {
-        }
-      });
-      ws.on("error", (err) => {
-        finish(null, err);
-      });
-      ws.on("close", () => {
-        if (!settled) {
-          finish(lastState);
-        }
-      });
-    });
+  async getReviewNotes() {
+    const conn = this.getCurrentConnection();
+    if (!conn) return this.emptyReviewNotes();
+    return sendWsReviewNotesCommand(conn.wsUrl, { type: "get_review_notes" }, this.emptyReviewNotes());
+  }
+  async clearReviewNotes() {
+    const conn = this.getCurrentConnection();
+    if (!conn) return this.emptyReviewNotes();
+    return sendWsReviewNotesCommand(conn.wsUrl, { type: "clear_review_notes" }, this.emptyReviewNotes());
   }
 };
 
