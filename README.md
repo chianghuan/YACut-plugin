@@ -8,6 +8,8 @@
 
 > 面向主流 AI Agent 的 YACut 官方多平台插件、纯 CLI Skill 与本地审片台（Review Deck）
 
+**简体中文** · [English](./README.en.md)
+
 ![Status](https://img.shields.io/badge/status-pre--1.0%20WIP-orange)
 ![Format](https://img.shields.io/badge/format-agentskills.io%20%7C%20MCP%20App-blue)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue)
