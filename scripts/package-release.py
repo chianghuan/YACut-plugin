@@ -92,8 +92,42 @@ def build_zips() -> None:
         for name in ("mcp-server.cjs", "preview.html"):
             zf.write(ROOT / "mcp" / name, f"mcp/{name}")
 
+    # 3. Local Doubao Office plugin ZIP: Doubao runs STDIO connectors with cwd in its
+    #    own connector_runtime directory (not the unpacked plugin folder) and does not
+    #    expand ${PLUGIN_ROOT}, so point mcp.json directly at the synced local mcp-server.cjs.
+    doubao_mcp_script = (pathlib.Path.home() / "Doubao" / "skills" / "yacut-editor" / "mcp" / "mcp-server.cjs").as_posix()
+    doubao_mcp_json = json.dumps(
+        {
+            "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "mcpServers": {
+                "yacut-preview": {
+                    "type": "stdio",
+                    "command": "node",
+                    "args": [doubao_mcp_script],
+                    "env": {
+                        "YACUT_MCP_HOST": "doubao",
+                    },
+                }
+            },
+        },
+        indent=2,
+    ) + "\n"
+    doubao_zip = DIST / "yacut-editor-doubao-local.zip"
+    with zipfile.ZipFile(doubao_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+        for rel in PLUGIN_FILES:
+            if rel == "mcp.json":
+                zf.writestr("mcp.json", doubao_mcp_json)
+                continue
+            p = ROOT / rel
+            if p.is_file():
+                zf.write(p, rel)
+        for p in sorted(skill_dir.rglob("*")):
+            if p.is_file() and p.name not in IGNORED_NAMES:
+                zf.write(p, p.relative_to(ROOT).as_posix())
+
     print(f"  [OK] {plugin_zip} ({plugin_zip.stat().st_size / 1024:.1f} KiB)")
     print(f"  [OK] {skill_zip} ({skill_zip.stat().st_size / 1024:.1f} KiB)")
+    print(f"  [OK] {doubao_zip} ({doubao_zip.stat().st_size / 1024:.1f} KiB) -> mcp={doubao_mcp_script}")
 
 
 def main() -> None:
