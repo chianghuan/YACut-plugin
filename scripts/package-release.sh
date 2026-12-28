@@ -15,6 +15,7 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 manifests = [
     "plugin.json",
+    "mcp_config.json",
     "gemini-extension.json",
     ".claude-plugin/plugin.json",
     ".cursor-plugin/plugin.json",
@@ -25,7 +26,10 @@ for rel in manifests:
     p = root / rel
     assert p.exists(), f"Missing manifest: {rel}"
     data = json.loads(p.read_text(encoding="utf-8"))
-    assert isinstance(data, dict) and data.get("name"), f"Invalid manifest: {rel}"
+    if rel == "mcp_config.json":
+        assert isinstance(data, dict) and isinstance(data.get("mcpServers"), dict), f"Invalid manifest: {rel}"
+    else:
+        assert isinstance(data, dict) and data.get("name"), f"Invalid manifest: {rel}"
     print(f"  [OK] {rel}")
 PY
 
@@ -36,9 +40,9 @@ rm -f "${DIST_DIR}/yacut-plugin.zip" "${DIST_DIR}/yacut-editor-skill.zip"
 (
   cd "${ROOT_DIR}"
   COPYFILE_DISABLE=1 zip -r "${DIST_DIR}/yacut-plugin.zip" \
-    LICENSE README.md plugin.json gemini-extension.json \
+    LICENSE README.md plugin.json mcp_config.json gemini-extension.json \
     .claude-plugin .cursor-plugin .codebuddy-plugin .agents \
-    assets rules skills examples \
+    assets rules skills examples mcp \
     -x "*.DS_Store" "__MACOSX/*" "*/__MACOSX/*"
 )
 

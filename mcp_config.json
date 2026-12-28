@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "yacut_preview": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/mcp/mcp-server.cjs"
+      ]
+    }
+  }
+}

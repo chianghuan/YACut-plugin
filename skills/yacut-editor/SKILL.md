@@ -134,6 +134,17 @@ yacut inspect-video draft.json --resource-root . --at 1500 -o work/check_1500ms.
 
 If **any** check fails, fix the composition/L1 `params` (or honestly report unresolvable source conflicts to the user) and re-inspect **only the affected checkpoint timestamp** (`--at <ms>`) before exporting.
 
+### Step 6.5 — Live Preview & Sticky-Note Review Loop (`open_preview`)
+
+When running inside Antigravity with the `yacut_preview` MCP server available:
+
+1. **Auto-open / refresh the right Side Pane**: Immediately after `draft.json` passes `yacut validate` (and any visual checkpoint check), call the `open_preview` MCP tool with `draft_path` and `resource_root`. Calling `open_preview` automatically brings focus to and updates the right-side **YACut Preview** pane (`aux_pane`) with the latest draft.
+2. **Handle sticky-note feedback (「马上修改」)**: Users can click anywhere on the video in the right-side preview pane to drop numbered sticky notes (capturing exact timecode + normalized `(x%, y%)` coordinates) and click **「马上修改」** to send all notes directly back to the conversation. When those notes arrive:
+   - Apply the requested changes to `draft.json` (prefer editing only L1 `params` when topology is unchanged; update L2 `tracks` / L3 `assets` when cuts, speed, or LUTs/effects change).
+   - Re-run `yacut validate` (0 errors) and visually verify affected timestamps if needed.
+   - Immediately call `open_preview(draft_path, resource_root)` again so the user sees the updated cut right away.
+3. **Side Pane vs. Global View**: Direct 「马上修改」 submission requires the conversation-bound right Side Pane (`aux_pane`). If the user ever mentions they cannot send feedback directly, guide them to open **YACut Preview** from the right side pane `+` menu or let the agent call `open_preview`.
+
 ### Step 7 — Compliant Delivery Export & Final Check
 
 Export with explicit `--workflow` and `--preset` (stdout emits JSON Lines progress events followed by a final `"event": "result"` line):
