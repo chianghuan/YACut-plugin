@@ -8,6 +8,10 @@ dist/
 *.zip
 *.skill
 
+# Web preview build dependencies & intermediate outputs
+web-preview/node_modules/
+web-preview/dist/
+
 # Editor / IDE local state
 .idea/
 .vscode/

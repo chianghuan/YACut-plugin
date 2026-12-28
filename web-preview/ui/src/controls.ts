@@ -1,0 +1,391 @@
+import type { PlaybackState, PreviewStateMessage } from './protocol';
+import type { ConnectionStatus } from './ws_client';
+
+export interface ControlActions {
+  onTogglePlay: () => void;
+  onScrubBegin: () => void;
+  onScrubTo: (ptsNs: number) => void;
+  onScrubEnd: (ptsNs: number) => void;
+  onSetVolume: (volume: number) => void;
+  onSetMute: (muted: boolean) => void;
+  onLoadPath: (draftPath: string) => void;
+}
+
+export function formatTimecode(ns: number): string {
+  const clampedMs = Math.max(0, Math.floor(ns / 1_000_000));
+  const ms = clampedMs % 1000;
+  const totalSec = Math.floor(clampedMs / 1000);
+  const sec = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const min = totalMin % 60;
+  const hr = Math.floor(totalMin / 60);
+
+  const hh = String(hr).padStart(2, '0');
+  const mm = String(min).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  const mmm = String(ms).padStart(3, '0');
+  return `${hh}:${mm}:${ss}.${mmm}`;
+}
+
+function basename(filePath: string): string {
+  if (!filePath) return '';
+  const parts = filePath.split(/[/\\]/);
+  return parts[parts.length - 1] || filePath;
+}
+
+export class PreviewControls {
+  private readonly actions: ControlActions;
+
+  private readonly draftBadge: HTMLElement;
+  private readonly metaBadge: HTMLElement;
+  private readonly connStatus: HTMLElement;
+  private readonly connLabel: HTMLElement;
+  private readonly errorBanner: HTMLElement;
+  private readonly errorText: HTMLElement;
+  private readonly errorDismiss: HTMLButtonElement;
+  private readonly emptyState: HTMLElement;
+  private readonly emptyLoadForm: HTMLFormElement;
+  private readonly emptyPathInput: HTMLInputElement;
+  private readonly scrubber: HTMLElement;
+  private readonly scrubberFill: HTMLElement;
+  private readonly scrubberThumb: HTMLElement;
+  private readonly playBtn: HTMLButtonElement;
+  private readonly iconPlay: SVGElement;
+  private readonly iconPause: SVGElement;
+  private readonly timecodeEl: HTMLElement;
+  private readonly muteBtn: HTMLButtonElement;
+  private readonly iconVolOn: SVGElement;
+  private readonly iconVolOff: SVGElement;
+  private readonly volumeSlider: HTMLInputElement;
+
+  private loaded = false;
+  private playbackState: PlaybackState = 'stopped';
+  private durationNs = 0;
+  private currentPtsNs = 0;
+  private muted = false;
+  private volume = 1;
+
+  private isScrubbing = false;
+  private scrubPointerId: number | null = null;
+  private lastScrubSentAt = 0;
+  private pendingScrubPtsNs: number | null = null;
+  private scrubThrottleTimer: number | null = null;
+
+  constructor(actions: ControlActions) {
+    this.actions = actions;
+
+    this.draftBadge = this.mustEl('draft-badge');
+    this.metaBadge = this.mustEl('meta-badge');
+    this.connStatus = this.mustEl('conn-status');
+    this.connLabel = this.mustEl('conn-label');
+    this.errorBanner = this.mustEl('error-banner');
+    this.errorText = this.mustEl('error-text');
+    this.errorDismiss = this.mustEl('error-dismiss') as HTMLButtonElement;
+    this.emptyState = this.mustEl('empty-state');
+    this.emptyLoadForm = this.mustEl('empty-load-form') as HTMLFormElement;
+    this.emptyPathInput = this.mustEl('empty-path-input') as HTMLInputElement;
+    this.scrubber = this.mustEl('scrubber');
+    this.scrubberFill = this.mustEl('scrubber-fill');
+    this.scrubberThumb = this.mustEl('scrubber-thumb');
+    this.playBtn = this.mustEl('play-btn') as HTMLButtonElement;
+    this.iconPlay = this.mustEl('icon-play') as unknown as SVGElement;
+    this.iconPause = this.mustEl('icon-pause') as unknown as SVGElement;
+    this.timecodeEl = this.mustEl('timecode');
+    this.muteBtn = this.mustEl('mute-btn') as HTMLButtonElement;
+    this.iconVolOn = this.mustEl('icon-vol-on') as unknown as SVGElement;
+    this.iconVolOff = this.mustEl('icon-vol-off') as unknown as SVGElement;
+    this.volumeSlider = this.mustEl('volume-slider') as HTMLInputElement;
+
+    this.bindEvents();
+    this.updateEnabledState();
+  }
+
+  private mustEl(id: string): HTMLElement {
+    const el = document.getElementById(id);
+    if (!el) throw new Error(`Missing DOM element #${id}`);
+    return el;
+  }
+
+  private bindEvents(): void {
+    this.playBtn.addEventListener('click', () => {
+      if (!this.loaded) return;
+      this.actions.onTogglePlay();
+    });
+
+    this.muteBtn.addEventListener('click', () => {
+      if (!this.loaded) return;
+      this.muted = !this.muted;
+      this.renderVolume();
+      this.actions.onSetMute(this.muted);
+    });
+
+    this.volumeSlider.addEventListener('input', () => {
+      if (!this.loaded) return;
+      const val = Math.min(1, Math.max(0, Number(this.volumeSlider.value)));
+      this.volume = val;
+      if (this.muted && val > 0) {
+        this.muted = false;
+        this.actions.onSetMute(false);
+      }
+      this.renderVolume();
+      this.actions.onSetVolume(val);
+    });
+
+    this.errorDismiss.addEventListener('click', () => {
+      this.setError(null);
+    });
+
+    this.emptyLoadForm.addEventListener('submit', (ev: SubmitEvent) => {
+      ev.preventDefault();
+      const raw = this.emptyPathInput.value.trim().replace(/^["']|["']$/g, '');
+      if (!raw) return;
+      this.setError(null);
+      this.actions.onLoadPath(raw);
+    });
+
+    // Pointer-based scrubbing: pointerdown -> scrub_begin, throttled pointermove -> scrub_to, pointerup -> scrub_end.
+    this.scrubber.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (!this.loaded || this.durationNs <= 0 || ev.button !== 0) return;
+      ev.preventDefault();
+      this.isScrubbing = true;
+      this.scrubPointerId = ev.pointerId;
+      this.scrubber.setAttribute('data-scrubbing', 'true');
+      try {
+        this.scrubber.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore if capture is unsupported.
+      }
+      this.actions.onScrubBegin();
+      const ptsNs = this.pointerToPtsNs(ev.clientX);
+      this.currentPtsNs = ptsNs;
+      this.renderTimeline();
+      this.sendThrottledScrubTo(ptsNs, true);
+    });
+
+    this.scrubber.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (!this.isScrubbing || ev.pointerId !== this.scrubPointerId) return;
+      const ptsNs = this.pointerToPtsNs(ev.clientX);
+      this.currentPtsNs = ptsNs;
+      this.renderTimeline();
+      this.sendThrottledScrubTo(ptsNs, false);
+    });
+
+    const finishScrub = (ev: PointerEvent) => {
+      if (!this.isScrubbing || ev.pointerId !== this.scrubPointerId) return;
+      this.isScrubbing = false;
+      this.scrubPointerId = null;
+      this.scrubber.removeAttribute('data-scrubbing');
+      try {
+        if (this.scrubber.hasPointerCapture(ev.pointerId)) {
+          this.scrubber.releasePointerCapture(ev.pointerId);
+        }
+      } catch {
+        // Ignore.
+      }
+      this.clearScrubThrottle();
+      const ptsNs = this.pointerToPtsNs(ev.clientX);
+      this.currentPtsNs = ptsNs;
+      this.renderTimeline();
+      this.actions.onScrubEnd(ptsNs);
+    };
+
+    this.scrubber.addEventListener('pointerup', finishScrub);
+    this.scrubber.addEventListener('pointercancel', finishScrub);
+
+    // Keyboard shortcuts: Space for Play/Pause, M for Mute.
+    window.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (!this.loaded) return;
+      const target = ev.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        if (target === this.volumeSlider && ev.code === 'Space') {
+          ev.preventDefault();
+          this.actions.onTogglePlay();
+        }
+        return;
+      }
+
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        this.actions.onTogglePlay();
+      } else if (ev.key === 'm' || ev.key === 'M') {
+        ev.preventDefault();
+        this.muted = !this.muted;
+        this.renderVolume();
+        this.actions.onSetMute(this.muted);
+      }
+    });
+  }
+
+  private pointerToPtsNs(clientX: number): number {
+    const rect = this.scrubber.getBoundingClientRect();
+    if (rect.width <= 0 || this.durationNs <= 0) return 0;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return Math.round(ratio * this.durationNs);
+  }
+
+  private sendThrottledScrubTo(ptsNs: number, immediate: boolean): void {
+    const now = performance.now();
+    const minIntervalMs = 33; // ~30Hz
+    if (immediate || now - this.lastScrubSentAt >= minIntervalMs) {
+      this.clearScrubThrottle();
+      this.lastScrubSentAt = now;
+      this.actions.onScrubTo(ptsNs);
+      return;
+    }
+
+    this.pendingScrubPtsNs = ptsNs;
+    if (this.scrubThrottleTimer === null) {
+      const wait = Math.max(1, minIntervalMs - (now - this.lastScrubSentAt));
+      this.scrubThrottleTimer = window.setTimeout(() => {
+        this.scrubThrottleTimer = null;
+        if (this.isScrubbing && this.pendingScrubPtsNs !== null) {
+          const next = this.pendingScrubPtsNs;
+          this.pendingScrubPtsNs = null;
+          this.lastScrubSentAt = performance.now();
+          this.actions.onScrubTo(next);
+        }
+      }, wait);
+    }
+  }
+
+  private clearScrubThrottle(): void {
+    this.pendingScrubPtsNs = null;
+    if (this.scrubThrottleTimer !== null) {
+      window.clearTimeout(this.scrubThrottleTimer);
+      this.scrubThrottleTimer = null;
+    }
+  }
+
+  public get isPlaying(): boolean {
+    return this.playbackState === 'playing';
+  }
+
+  public applyState(state: PreviewStateMessage): void {
+    this.loaded = state.loaded;
+    this.playbackState = state.state;
+    this.durationNs = Math.max(0, state.duration_ns || 0);
+    if (!this.isScrubbing) {
+      this.currentPtsNs = Math.max(0, state.pts_ns || 0);
+    }
+    this.volume = typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
+    this.muted = Boolean(state.muted);
+
+    if (state.loaded && state.draft_path) {
+      this.draftBadge.textContent = basename(state.draft_path);
+      this.draftBadge.title = state.draft_path;
+    } else {
+      this.draftBadge.textContent = 'No draft';
+      this.draftBadge.title = 'No draft loaded';
+    }
+
+    if (state.loaded && state.width > 0 && state.height > 0) {
+      const fpsText = state.fps > 0 ? ` · ${Number(state.fps.toFixed(2))} fps` : '';
+      this.metaBadge.textContent = `${state.width}×${state.height}${fpsText}`;
+      this.metaBadge.hidden = false;
+    } else {
+      this.metaBadge.hidden = true;
+    }
+
+    this.emptyState.hidden = state.loaded;
+    if (state.error) {
+      this.setError(state.error);
+    } else {
+      this.setError(null);
+    }
+
+    this.updateEnabledState();
+    this.renderPlayButton();
+    this.renderTimeline();
+    this.renderVolume();
+  }
+
+  public applyFramePts(ptsNs: number, state: PlaybackState): void {
+    this.playbackState = state;
+    this.renderPlayButton();
+    if (!this.isScrubbing) {
+      this.currentPtsNs = Math.max(0, ptsNs);
+      this.renderTimeline();
+    }
+  }
+
+  public setConnectionStatus(status: ConnectionStatus, detail?: string): void {
+    this.connStatus.setAttribute('data-state', status);
+    if (status === 'connected') {
+      this.connLabel.textContent = 'Live';
+      this.connStatus.title = 'Connected to YACut preview server';
+    } else if (status === 'connecting') {
+      this.connLabel.textContent = 'Connecting';
+      this.connStatus.title = detail || 'Connecting to preview server';
+    } else {
+      this.connLabel.textContent = 'Offline';
+      this.connStatus.title = detail || 'Disconnected from preview server';
+    }
+  }
+
+  public get isLoaded(): boolean {
+    return this.loaded;
+  }
+
+  public get currentTimeNs(): number {
+    return this.currentPtsNs;
+  }
+
+  public get totalDurationNs(): number {
+    return this.durationNs;
+  }
+
+  public setError(message: string | null): void {
+    if (message) {
+      this.errorText.textContent = message;
+      this.errorText.title = message;
+      this.errorBanner.hidden = false;
+    } else {
+      this.errorText.textContent = '';
+      this.errorBanner.hidden = true;
+    }
+  }
+
+  private updateEnabledState(): void {
+    const disabled = !this.loaded;
+    this.playBtn.disabled = disabled;
+    this.muteBtn.disabled = disabled;
+    this.volumeSlider.disabled = disabled;
+    this.scrubber.setAttribute('data-disabled', disabled ? 'true' : 'false');
+  }
+
+  private renderPlayButton(): void {
+    const playing = this.playbackState === 'playing';
+    this.iconPlay.setAttribute('hidden', '');
+    this.iconPause.setAttribute('hidden', '');
+    if (playing) {
+      this.iconPause.removeAttribute('hidden');
+      this.playBtn.setAttribute('aria-label', 'Pause');
+    } else {
+      this.iconPlay.removeAttribute('hidden');
+      this.playBtn.setAttribute('aria-label', 'Play');
+    }
+  }
+
+  private renderTimeline(): void {
+    const ratio = this.durationNs > 0 ? Math.min(1, Math.max(0, this.currentPtsNs / this.durationNs)) : 0;
+    const pct = `${(ratio * 100).toFixed(3)}%`;
+    this.scrubberFill.style.width = pct;
+    this.scrubberThumb.style.left = pct;
+    this.scrubber.setAttribute('aria-valuenow', String(Math.round(ratio * 1000)));
+    this.timecodeEl.textContent = `${formatTimecode(this.currentPtsNs)} / ${formatTimecode(this.durationNs)}`;
+  }
+
+  private renderVolume(): void {
+    const isOff = this.muted || this.volume <= 0;
+    this.iconVolOn.setAttribute('hidden', '');
+    this.iconVolOff.setAttribute('hidden', '');
+    if (isOff) {
+      this.iconVolOff.removeAttribute('hidden');
+      this.muteBtn.setAttribute('aria-label', 'Unmute');
+    } else {
+      this.iconVolOn.removeAttribute('hidden');
+      this.muteBtn.setAttribute('aria-label', 'Mute');
+    }
+    this.volumeSlider.value = String(this.muted ? 0 : this.volume);
+  }
+}
