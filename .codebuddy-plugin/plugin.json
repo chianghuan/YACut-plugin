@@ -1,13 +1,50 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "yacut-editor",
-  "displayName": "YACut Video Editor",
-  "version": "0.1.0",
-  "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
+  "version": "1.0.0",
+  "description": "AI-native local video, audio, subtitle, and GPU shader editing with real-time Web preview powered by YACut CLI.",
   "author": {
     "name": "Jiang Huan",
     "url": "https://github.com/chianghuan"
   },
-  "license": "MIT",
+  "homepage": "https://github.com/chianghuan/YACut-cli",
   "repository": "https://github.com/chianghuan/YACut-plugin",
-  "skills": "./skills/"
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "editor",
+    "yacut",
+    "subtitle",
+    "shader",
+    "preview"
+  ],
+  "extensions": {
+    "ai.workbuddy": {
+      "schemaVersion": "1.0.0",
+      "display": {
+        "displayName": {
+          "zh": "YACut 视频剪辑",
+          "en": "YACut Video Editor"
+        },
+        "description": {
+          "zh": "基于本地 YACut 引擎的 AI 多轨音视频剪辑、字幕调色、GPU 特效与实时 Web 预览插件",
+          "en": "Agent-native local video, audio, subtitle, GPU shader editing and live Web preview powered by YACut."
+        }
+      },
+      "connectors": [
+        {
+          "id": "yacut-editor.yacut-preview",
+          "name": "yacut-preview",
+          "displayName": {
+            "zh": "YACut 实时预览",
+            "en": "YACut Live Preview"
+          },
+          "description": {
+            "zh": "启动本地 YACut 渲染引擎并提供实时音视频 Web 预览与画布标注反馈",
+            "en": "Run local YACut engine for real-time video/audio Web preview and canvas review annotations"
+          }
+        }
+      ]
+    }
+  }
 }

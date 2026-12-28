@@ -21066,11 +21066,13 @@ var DaemonManager = class {
     return this.buildConnection(this.handshake);
   }
   buildConnection(hs) {
+    const encodedToken = encodeURIComponent(hs.token);
     return {
       port: hs.port,
       token: hs.token,
       pid: hs.pid,
-      wsUrl: `ws://127.0.0.1:${hs.port}/ws?token=${encodeURIComponent(hs.token)}`,
+      wsUrl: `ws://127.0.0.1:${hs.port}/ws?token=${encodedToken}`,
+      previewUrl: `http://127.0.0.1:${hs.port}/?token=${encodedToken}`,
       draftPath: this.lastDraftPath,
       resourceRoot: this.lastResourceRoot
     };
@@ -21112,6 +21114,10 @@ var DaemonManager = class {
       ];
       if (bindPort > 0) {
         args.push("--port", String(bindPort));
+      }
+      const staticHtml = process.env.YACUT_PREVIEW_HTML?.trim() || import_node_path.default.join(__dirname, "preview.html");
+      if (import_node_fs.default.existsSync(staticHtml)) {
+        args.push("--static-html", staticHtml);
       }
       let proc;
       try {
@@ -21497,11 +21503,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const resourceRoot = typeof args.resource_root === "string" && args.resource_root.trim() ? args.resource_root.trim() : void 0;
     if (draftPath) {
       const { connection: connection2, state } = await daemon.loadDraft(draftPath, resourceRoot);
-      const summary = state?.error ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}).` : `Opened YACut Preview and loaded "${draftPath}".`;
+      const summary = state?.error ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection2.previewUrl}` : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection2.previewUrl}`;
       return {
         content: [{ type: "text", text: summary }],
         structuredContent: {
           wsUrl: connection2.wsUrl,
+          previewUrl: connection2.previewUrl,
           token: connection2.token,
           draftPath: connection2.draftPath ?? draftPath,
           resourceRoot: connection2.resourceRoot ?? resourceRoot ?? ""
@@ -21513,11 +21520,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: "text",
-          text: connection.draftPath ? `Opened YACut Preview (current draft: "${connection.draftPath}").` : "Opened YACut Preview. Pass draft_path to load a draft.json or media file."
+          text: connection.draftPath ? `Opened YACut Preview (current draft: "${connection.draftPath}"). Local preview URL: ${connection.previewUrl}` : `Opened YACut Preview. Pass draft_path to load a draft.json or media file. Local preview URL: ${connection.previewUrl}`
         }
       ],
       structuredContent: {
         wsUrl: connection.wsUrl,
+        previewUrl: connection.previewUrl,
         token: connection.token,
         draftPath: connection.draftPath ?? "",
         resourceRoot: connection.resourceRoot ?? ""
