@@ -14,7 +14,7 @@ compatibility: >-
   Windows with terminal execution access.
 metadata:
   author: Jiang Huan
-  version: "0.1.0"
+  version: "1.0.1"
   repository: https://github.com/chianghuan/YACut-plugin
   engine_repository: https://github.com/chianghuan/YACut-cli
 ---

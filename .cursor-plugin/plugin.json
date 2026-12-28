@@ -1,12 +1,20 @@
 {
   "name": "yacut-editor",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
   "author": {
     "name": "Jiang Huan"
   },
   "license": "MIT",
+  "homepage": "https://github.com/chianghuan/YACut-cli",
   "repository": "https://github.com/chianghuan/YACut-plugin",
+  "keywords": [
+    "video",
+    "editor",
+    "yacut",
+    "subtitle",
+    "shader"
+  ],
   "skills": "./skills/",
   "rules": "./rules/"
 }

@@ -1,0 +1,13 @@
+---
+description: "Guardrails for editing video, audio, subtitles, and GPU shaders with the local YACut CLI"
+alwaysApply: false
+---
+
+# YACut Video Editor — Agent Guardrails
+
+- When editing, analyzing, subtitling, grading, or exporting video/audio with `yacut`, load and follow `skills/yacut-editor/SKILL.md`.
+- Always check `yacut doctor --json` before assuming `yacut` is installed; never download or execute remote installers without explicit user consent.
+- Only read media files and write outputs inside user-specified directories; never overwrite original source media files in place.
+- Follow the full perception-to-planning pipeline before authoring `draft.json`: run `probe`, `inspect-video --contact-sheet` (visually read the sheet), and `audio analyze` as needed, then establish a clear **Edit Script** before generating Draft v1 JSON.
+- Always run `yacut validate <draft.json> --resource-root <dir> --json` (and fix all `error` diagnostics) before `yacut export`, and visually inspect rendered draft frames with `yacut inspect-video` prior to final delivery.
+- Whenever a `draft.json` is created or updated and passes `yacut validate`, open or refresh **YACut Review Deck** via `yacut preview open <draft.json> --resource-root <dir> --json`. When the user asks to apply review notes, fetch structured annotations via `yacut preview notes --json`, apply the edits, re-validate, reload Review Deck, and clear resolved markers via `yacut preview clear-notes --json`.

@@ -1,0 +1,15 @@
+{
+  "name": "yacut-plugins",
+  "owner": {
+    "name": "Jiang Huan",
+    "url": "https://github.com/chianghuan"
+  },
+  "plugins": [
+    {
+      "name": "yacut-editor",
+      "source": "./",
+      "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
+      "version": "1.0.1"
+    }
+  ]
+}

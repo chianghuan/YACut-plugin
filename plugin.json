@@ -1,8 +1,9 @@
 {
   "name": "yacut-editor",
   "displayName": "YACut Video Editor",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
+  "license": "MIT",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Jiang Huan",
@@ -10,6 +11,7 @@
   },
   "homepage": "https://github.com/chianghuan/YACut-cli",
   "repository": "https://github.com/chianghuan/YACut-plugin",
+  "skills": "./skills/",
   "suggestedPrompts": [
     "Probe my clips, cut out silent pauses, and export a 1080p MP4 with -14 LUFS loudness normalization",
     "Create a 9:16 vertical highlight reel with kinetic rich-text titles, SRT subtitles, and GPU transitions",
