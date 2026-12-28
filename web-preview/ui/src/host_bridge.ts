@@ -49,7 +49,19 @@ function getStandaloneConnectionInfo(): PreviewConnectionInfo {
   return { wsUrl, token, draftPath, resourceRoot };
 }
 
+function hasDirectConnectionParams(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('token') || params.get('ws'));
+  } catch {
+    return false;
+  }
+}
+
 function isLikelyMcpIframe(): boolean {
+  if (hasDirectConnectionParams()) {
+    return false;
+  }
   try {
     return window.parent !== window;
   } catch {
@@ -98,7 +110,12 @@ export class HostBridge {
     };
 
     try {
-      await app.connect();
+      await Promise.race([
+        app.connect(),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(() => reject(new Error('MCP host connect timeout')), 2000);
+        }),
+      ]);
       this.applyContext(app.getHostContext());
 
       // Fetch live connection info via app-only tool if ontoolresult hasn't delivered it yet.
