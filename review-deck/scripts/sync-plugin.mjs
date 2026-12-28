@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const webPreviewRoot = path.resolve(__dirname, '..');
-const repoRoot = path.resolve(webPreviewRoot, '..');
-const distDir = path.join(webPreviewRoot, 'dist');
+const reviewDeckRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(reviewDeckRoot, '..');
+const distDir = path.join(reviewDeckRoot, 'dist');
 
 const htmlSrc = path.join(distDir, 'preview.html');
 const mcpSrc = path.join(distDir, 'mcp-server.cjs');

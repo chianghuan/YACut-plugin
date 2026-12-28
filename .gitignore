@@ -8,9 +8,9 @@ dist/
 *.zip
 *.skill
 
-# Web preview build dependencies & intermediate outputs
-web-preview/node_modules/
-web-preview/dist/
+# Review Deck build dependencies & intermediate outputs
+review-deck/node_modules/
+review-deck/dist/
 
 # Editor / IDE local state
 .idea/

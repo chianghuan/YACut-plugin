@@ -26,7 +26,7 @@ function resolvePreviewHtmlPath(): string {
 function readPreviewHtml(): string {
   const htmlPath = resolvePreviewHtmlPath();
   if (!fs.existsSync(htmlPath)) {
-    throw new Error(`Preview HTML not found at "${htmlPath}". Run "npm run build" in apps/web_preview.`);
+    throw new Error(`Preview HTML not found at "${htmlPath}". Run "npm run build" in review-deck.`);
   }
   return fs.readFileSync(htmlPath, 'utf8');
 }

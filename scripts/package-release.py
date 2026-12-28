@@ -94,7 +94,7 @@ def validate_manifests() -> None:
     ):
         if not (ROOT / req).is_file():
             sys.exit(
-                f"Missing required artifact: {req} (run `npm run build && npm run sync-plugin` in web-preview/)"
+                f"Missing required artifact: {req} (run `npm run build && npm run sync-plugin` in review-deck/)"
             )
 
     skill_text = (ROOT / "skills/yacut-editor/SKILL.md").read_text(encoding="utf-8")

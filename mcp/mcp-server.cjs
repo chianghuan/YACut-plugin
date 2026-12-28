@@ -21412,7 +21412,7 @@ function resolvePreviewHtmlPath() {
 function readPreviewHtml() {
   const htmlPath = resolvePreviewHtmlPath();
   if (!import_node_fs2.default.existsSync(htmlPath)) {
-    throw new Error(`Preview HTML not found at "${htmlPath}". Run "npm run build" in apps/web_preview.`);
+    throw new Error(`Preview HTML not found at "${htmlPath}". Run "npm run build" in review-deck.`);
   }
   return import_node_fs2.default.readFileSync(htmlPath, "utf8");
 }

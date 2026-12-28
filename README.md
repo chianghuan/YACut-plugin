@@ -71,7 +71,7 @@ YACut-plugin/
 ├── mcp/                                     # Prebuilt Antigravity MCP App runtime bundles
 │   ├── mcp-server.cjs                       # Self-contained stdio MCP server (Antigravity only)
 │   └── preview.html                         # Single-file YACut Review Deck Web UI (< 500 KiB)
-├── web-preview/                             # TypeScript source for YACut Review Deck UI + Antigravity MCP bridge
+├── review-deck/                             # TypeScript source for YACut Review Deck UI + Antigravity MCP bridge
 │   ├── ui/                                  # Canvas renderer, zero-button gestures (pin/lasso/rect), Apply Now
 │   ├── mcp/                                 # server.ts + daemon_manager.ts (spawns `yacut preview-server`)
 │   └── scripts/sync-plugin.mjs              # One-command sync to repo + local AGY / WorkBuddy / Doubao
@@ -107,7 +107,7 @@ This plugin ships a unified **YACut Review Deck** powered by the local `yacut` e
 ### One-Command Build, Sync & Package Workflow
 
 ```bash
-cd web-preview
+cd review-deck
 npm run release
 ```
 
