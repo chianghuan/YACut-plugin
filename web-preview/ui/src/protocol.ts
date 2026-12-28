@@ -16,6 +16,13 @@ export interface PreviewStateMessage {
   error: string | null;
 }
 
+export interface ReviewNotesMessage {
+  type: 'review_notes';
+  draft_path: string;
+  resource_root: string;
+  notes: unknown[];
+}
+
 export interface PreviewConnectionInfo {
   wsUrl: string;
   token?: string;
@@ -44,6 +51,9 @@ export type ClientCommand =
   | { type: 'set_volume'; volume: number }
   | { type: 'set_mute'; muted: boolean }
   | { type: 'get_state' }
+  | { type: 'set_review_notes'; notes: unknown[] }
+  | { type: 'get_review_notes' }
+  | { type: 'clear_review_notes' }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

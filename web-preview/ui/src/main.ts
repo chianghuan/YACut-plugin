@@ -3,7 +3,7 @@ import { CanvasRenderer } from './canvas_renderer';
 import { PreviewControls } from './controls';
 import { HostBridge } from './host_bridge';
 import type { PreviewConnectionInfo, PreviewStateMessage } from './protocol';
-import { StickyNotesController, formatNotesForAgent } from './sticky_notes';
+import { StickyNotesController, formatTriggerPromptForAgent } from './sticky_notes';
 import { PreviewWsClient } from './ws_client';
 
 function bootstrap(): void {
@@ -65,6 +65,9 @@ function bootstrap(): void {
         pendingDraftToLoad = null;
         stickyNotes.reposition();
       }
+    },
+    onReviewNotes: (msg) => {
+      stickyNotes.syncNotesFromServer(msg.notes);
     },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
@@ -137,14 +140,22 @@ function bootstrap(): void {
     onSeekTo: (ptsNs) => {
       wsClient.send({ type: 'seek', pts_ns: ptsNs });
     },
+    onNotesChange: (notes) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({ type: 'set_review_notes', notes });
+      }
+    },
     onApplyNotes: async (notes, draftPath) => {
-      const prompt = formatNotesForAgent(notes, draftPath);
+      if (wsClient.isOpen()) {
+        wsClient.send({ type: 'set_review_notes', notes });
+      }
+      const prompt = formatTriggerPromptForAgent(notes, draftPath);
       if (bridge.canSendMessage()) {
         const res = await bridge.sendUserMessage(prompt);
         if (res.ok) {
           return {
             sent: true,
-            message: `已发送 ${notes.length} 条修改意见给 AGY，正在重新剪辑并加载草稿...`,
+            message: `已通知 AGY 拉取 ${notes.length} 条修改意见并重新剪辑...`,
           };
         }
         return {
@@ -156,12 +167,12 @@ function bootstrap(): void {
         await navigator.clipboard.writeText(prompt);
         return {
           sent: false,
-          message: `已复制 ${notes.length} 条修改意见到剪贴板（请在右侧预览面板打开以一键直发给 AGY）`,
+          message: `已复制触发指令（粘贴发送给 Agent 即可自动读取全部 ${notes.length} 条标注并修改）`,
         };
       } catch {
         return {
           sent: false,
-          message: '当前视图不支持直发给 AGY，请在右侧预览面板打开后点击「马上修改」',
+          message: `已同步 ${notes.length} 条标注，直接告诉 Agent「查看我的修改意见并修改」即可`,
         };
       }
     },

@@ -64,8 +64,8 @@ server.setRequestHandler(ListResourcesRequestSchema, async () => {
     resources: [
       {
         uri: APP_RESOURCE_URI,
-        name: 'YACut Preview',
-        description: 'Real-time YACut video preview player',
+        name: 'YACut Review Deck',
+        description: 'Real-time YACut video review deck with canvas annotations',
         mimeType: APP_MIME_TYPE,
         _meta: {
           ui: {
@@ -110,9 +110,9 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const openPreviewBase = {
     name: 'open_preview',
-    title: 'YACut Preview',
+    title: 'YACut Review Deck',
     description:
-      'Open the real-time YACut video preview player. Optionally loads a draft.json or media file.',
+      'Open the real-time YACut Review Deck player. Optionally loads a draft.json or media file.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -129,6 +129,31 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     },
   };
 
+  const reviewNoteTools = [
+    {
+      name: 'get_review_notes',
+      title: 'Get Review Deck Notes',
+      description:
+        'Read all pending review annotations (pin, rectangle, or smoothed closed lasso with exact timecode, normalized coordinates, and user edit notes) recorded in the active YACut Review Deck.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'clear_review_notes',
+      title: 'Clear Review Deck Notes',
+      description:
+        'Clear all resolved review annotations from the active YACut Review Deck canvas after applying edits and reloading the draft.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+    },
+  ];
+
   // WorkBuddy renders any tool with _meta.ui.resourceUri as an inline conversation webview
   // and ignores Antigravity's aux_pane entrypoint. Strip MCP App metadata on WorkBuddy so
   // open_preview acts as a pure control tool returning previewUrl for present_files([previewUrl]).
@@ -138,8 +163,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         {
           ...openPreviewBase,
           description:
-            'Start/reuse the local YACut preview server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl]).',
+            'Start/reuse the local YACut Review Deck server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl]).',
         },
+        ...reviewNoteTools,
       ],
     };
   }
@@ -156,17 +182,18 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             entrypoints: [
               {
                 type: 'aux_pane',
-                title: 'YACut Preview',
+                title: 'YACut Review Deck',
                 hideFloatingComposer: true,
               },
               {
                 type: 'global',
-                title: 'YACut Preview',
+                title: 'YACut Review Deck',
               },
             ],
           },
         },
       },
+      ...reviewNoteTools,
       {
         name: 'get_preview_connection',
         title: 'Get Preview Connection',
@@ -271,6 +298,71 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         token: connection.token,
         draftPath: connection.draftPath ?? '',
         resourceRoot: connection.resourceRoot ?? '',
+      },
+    };
+  }
+
+  if (name === 'get_review_notes') {
+    const res = await daemon.getReviewNotes();
+    const count = res.notes.length;
+    const summaryLines: string[] = [];
+    if (count === 0) {
+      summaryLines.push('No pending review notes in YACut Review Deck.');
+    } else {
+      summaryLines.push(`Found ${count} review note(s) for "${res.draft_path || '(unloaded)'}":`);
+      res.notes.forEach((raw, idx) => {
+        const n = raw as Record<string, unknown>;
+        const tc = typeof n.timecode === 'string' ? n.timecode : '00:00:00.000';
+        const shape = typeof n.shape === 'string' ? n.shape : 'pin';
+        const text = typeof n.text === 'string' ? n.text : '';
+        const rect = n.rect as { x1?: number; y1?: number; x2?: number; y2?: number } | undefined;
+        if (shape === 'rect' && rect && typeof rect.x1 === 'number') {
+          const x1 = Math.round(rect.x1 * 100);
+          const y1 = Math.round((rect.y1 ?? 0) * 100);
+          const x2 = Math.round((rect.x2 ?? 0) * 100);
+          const y2 = Math.round((rect.y2 ?? 0) * 100);
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | 框选区域 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)] ${text}`,
+          );
+        } else if (shape === 'lasso' && rect && typeof rect.x1 === 'number') {
+          const x1 = Math.round(rect.x1 * 100);
+          const y1 = Math.round((rect.y1 ?? 0) * 100);
+          const x2 = Math.round((rect.x2 ?? 0) * 100);
+          const y2 = Math.round((rect.y2 ?? 0) * 100);
+          const contour = Array.isArray(n.contour)
+            ? (n.contour as Array<{ x?: number; y?: number }>)
+                .slice(0, 16)
+                .map((p) => `(${Math.round((p.x ?? 0) * 100)}%,${Math.round((p.y ?? 0) * 100)}%)`)
+                .join(' ')
+            : '';
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | 圈选闭合区域 外接框 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)${contour ? `; 轮廓: ${contour}` : ''}] ${text}`,
+          );
+        } else {
+          const px = Math.round((typeof n.normX === 'number' ? n.normX : 0.5) * 100);
+          const py = Math.round((typeof n.normY === 'number' ? n.normY : 0.5) * 100);
+          summaryLines.push(`${idx + 1}. [@${tc} | 点选位置 (${px}%, ${py}%)] ${text}`);
+        }
+      });
+    }
+    return {
+      content: [{ type: 'text', text: summaryLines.join('\n') }],
+      structuredContent: {
+        draftPath: res.draft_path,
+        resourceRoot: res.resource_root,
+        count,
+        notes: res.notes,
+      },
+    };
+  }
+
+  if (name === 'clear_review_notes') {
+    const res = await daemon.clearReviewNotes();
+    return {
+      content: [{ type: 'text', text: 'Cleared all review notes from YACut Review Deck.' }],
+      structuredContent: {
+        draftPath: res.draft_path,
+        count: res.notes.length,
       },
     };
   }

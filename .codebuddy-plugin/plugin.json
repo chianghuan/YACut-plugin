@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "yacut-editor",
-  "version": "1.0.0",
-  "description": "AI-native local video, audio, subtitle, and GPU shader editing with real-time Web preview powered by YACut CLI.",
+  "version": "1.0.1",
+  "description": "AI-native local video, audio, subtitle, and GPU shader editing with YACut Review Deck powered by YACut CLI.",
   "author": {
     "name": "Jiang Huan",
     "url": "https://github.com/chianghuan"
@@ -16,7 +16,7 @@
     "yacut",
     "subtitle",
     "shader",
-    "preview"
+    "review-deck"
   ],
   "extensions": {
     "ai.workbuddy": {
@@ -27,21 +27,22 @@
           "en": "YACut Video Editor"
         },
         "description": {
-          "zh": "基于本地 YACut 引擎的 AI 多轨音视频剪辑、字幕调色、GPU 特效与实时 Web 预览插件",
-          "en": "Agent-native local video, audio, subtitle, GPU shader editing and live Web preview powered by YACut."
+          "zh": "基于本地 YACut 引擎的 AI 多轨音视频剪辑、字幕调色、GPU 特效与审片台（Review Deck）",
+          "en": "Agent-native local video, audio, subtitle, GPU shader editing and YACut Review Deck."
         }
       },
       "connectors": [
         {
           "id": "yacut-editor.yacut-preview",
           "name": "yacut-preview",
+          "provider": "yacut",
           "displayName": {
-            "zh": "YACut 实时预览",
-            "en": "YACut Live Preview"
+            "zh": "YACut 审片台 (Review Deck)",
+            "en": "YACut Review Deck"
           },
           "description": {
-            "zh": "启动本地 YACut 渲染引擎并提供实时音视频 Web 预览与画布标注反馈",
-            "en": "Run local YACut engine for real-time video/audio Web preview and canvas review annotations"
+            "zh": "启动本地 YACut 渲染引擎，提供实时审片台与画布标注反馈闭环",
+            "en": "Run local YACut engine for real-time Review Deck playback and canvas annotation feedback"
           }
         }
       ]

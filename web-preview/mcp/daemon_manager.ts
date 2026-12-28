@@ -36,6 +36,13 @@ export interface PreviewStateResponse {
   error: string | null;
 }
 
+export interface ReviewNotesResponse {
+  type: 'review_notes';
+  draft_path: string;
+  resource_root: string;
+  notes: Array<Record<string, unknown>>;
+}
+
 const DEFAULT_IDLE_TIMEOUT_SEC = 20;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
 const WS_COMMAND_TIMEOUT_MS = 8_000;
@@ -374,6 +381,95 @@ export class DaemonManager {
     this.handshake = null;
     this.shuttingDown = false;
     return true;
+  }
+
+  public async getReviewNotes(): Promise<ReviewNotesResponse> {
+    const conn = this.getCurrentConnection();
+    if (!conn) {
+      return {
+        type: 'review_notes',
+        draft_path: this.lastDraftPath ?? '',
+        resource_root: this.lastResourceRoot ?? '',
+        notes: [],
+      };
+    }
+    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: 'get_review_notes' });
+  }
+
+  public async clearReviewNotes(): Promise<ReviewNotesResponse> {
+    const conn = this.getCurrentConnection();
+    if (!conn) {
+      return {
+        type: 'review_notes',
+        draft_path: this.lastDraftPath ?? '',
+        resource_root: this.lastResourceRoot ?? '',
+        notes: [],
+      };
+    }
+    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: 'clear_review_notes' });
+  }
+
+  private sendWsReviewNotesCommand(
+    wsUrl: string,
+    cmd: Record<string, unknown>,
+  ): Promise<ReviewNotesResponse> {
+    const empty: ReviewNotesResponse = {
+      type: 'review_notes',
+      draft_path: this.lastDraftPath ?? '',
+      resource_root: this.lastResourceRoot ?? '',
+      notes: [],
+    };
+    return new Promise<ReviewNotesResponse>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      let settled = false;
+      let sent = false;
+
+      const finish = (res: ReviewNotesResponse, err?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          ws.close();
+        } catch {
+          // Ignore.
+        }
+        if (err) reject(err);
+        else resolve(res);
+      };
+
+      const timer = setTimeout(() => finish(empty), WS_COMMAND_TIMEOUT_MS);
+
+      ws.on('open', () => {
+        sent = true;
+        ws.send(JSON.stringify(cmd));
+      });
+
+      ws.on('message', (data: WebSocket.RawData, isBinary: boolean) => {
+        if (isBinary || !sent) return;
+        try {
+          const parsed = JSON.parse(data.toString('utf8')) as Partial<ReviewNotesResponse>;
+          if (parsed && parsed.type === 'review_notes' && Array.isArray(parsed.notes)) {
+            if (cmd.type === 'clear_review_notes' && parsed.notes.length > 0) {
+              // Ignore initial pre-clear review_notes pushed on connect; wait for post-clear broadcast.
+              return;
+            }
+            finish({
+              type: 'review_notes',
+              draft_path: typeof parsed.draft_path === 'string' ? parsed.draft_path : '',
+              resource_root: typeof parsed.resource_root === 'string' ? parsed.resource_root : '',
+              notes: parsed.notes,
+            });
+          }
+        } catch {
+          // Ignore non-JSON.
+        }
+      });
+
+      ws.on('error', (err: Error) => finish(empty, err));
+      ws.on('close', () => {
+        if (!settled) finish(empty);
+      });
+    });
   }
 
   private sendWsCommand(

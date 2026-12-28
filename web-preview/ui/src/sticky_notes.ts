@@ -49,6 +49,7 @@ export interface StickyNotesDeps {
   };
   onPauseForNote: () => void;
   onSeekTo: (ptsNs: number) => void;
+  onNotesChange?: (notes: ReviewStickyNote[]) => void;
   onApplyNotes: (notes: ReviewStickyNote[], draftPath: string) => Promise<{ sent: boolean; message: string }>;
 }
 
@@ -546,6 +547,7 @@ export class StickyNotesController {
         });
       }
       this.closePopover();
+      this.notifyNotesChanged();
       this.renderAll();
     };
 
@@ -557,6 +559,7 @@ export class StickyNotesController {
         this.notes = this.notes.filter((n) => n.id !== state.noteId);
       }
       this.closePopover();
+      this.notifyNotesChanged();
       this.renderAll();
     });
 
@@ -624,6 +627,35 @@ export class StickyNotesController {
 
   public syncTimeline(): void {
     this.renderScrubberMarkers();
+  }
+
+  public syncNotesFromServer(rawNotes: unknown[]): void {
+    const parsed: ReviewStickyNote[] = [];
+    for (const item of rawNotes) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Partial<ReviewStickyNote>;
+      if (typeof obj.text !== 'string' || !obj.text.trim()) continue;
+      parsed.push({
+        id: typeof obj.id === 'string' && obj.id ? obj.id : `note-${this.nextId++}`,
+        shape: obj.shape === 'rect' || obj.shape === 'lasso' ? obj.shape : 'pin',
+        ptsNs: typeof obj.ptsNs === 'number' ? obj.ptsNs : 0,
+        timecode: typeof obj.timecode === 'string' ? obj.timecode : '00:00:00.000',
+        normX: typeof obj.normX === 'number' ? obj.normX : 0.5,
+        normY: typeof obj.normY === 'number' ? obj.normY : 0.5,
+        rect: obj.rect,
+        contour: Array.isArray(obj.contour) ? obj.contour : undefined,
+        text: obj.text,
+      });
+    }
+    this.notes = parsed;
+    if (parsed.length === 0) {
+      this.drawerOpen = false;
+    }
+    this.renderAll();
+  }
+
+  private notifyNotesChanged(): void {
+    this.deps.onNotesChange?.([...this.notes]);
   }
 
   private renderAll(): void {
@@ -815,6 +847,7 @@ export class StickyNotesController {
       this.notes = [];
       this.drawerOpen = false;
       this.closePopover();
+      this.notifyNotesChanged();
       this.renderAll();
     });
     this.deps.notesDrawerEl.appendChild(header);
@@ -852,6 +885,7 @@ export class StickyNotesController {
         if (this.notes.length === 0) {
           this.drawerOpen = false;
         }
+        this.notifyNotesChanged();
         this.renderAll();
       });
 
@@ -870,12 +904,10 @@ export class StickyNotesController {
     this.renderAll();
 
     const snapshot = [...this.notes];
+    this.notifyNotesChanged();
     const { draftPath } = this.deps.getPlaybackContext();
     try {
       const result = await this.deps.onApplyNotes(snapshot, draftPath);
-      if (result.sent) {
-        this.notes = [];
-      }
       this.showToast(result.message);
     } finally {
       this.sending = false;
@@ -894,6 +926,11 @@ export class StickyNotesController {
       this.toastTimer = null;
     }, 4500);
   }
+}
+
+export function formatTriggerPromptForAgent(notes: ReviewStickyNote[], draftPath: string): string {
+  const filePart = draftPath ? `（${draftPath}）` : '';
+  return `请调用 get_review_notes 查看我在 YACut Review Deck${filePart}中标记的 ${notes.length} 条修改意见，按意见重新剪辑草稿、运行 yacut validate 校验通过后重新加载预览，并调用 clear_review_notes 清空已处理标记。`;
 }
 
 export function formatNotesForAgent(notes: ReviewStickyNote[], draftPath: string): string {

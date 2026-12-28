@@ -72,7 +72,7 @@ export class HostBridge {
       return;
     }
 
-    const app = new App({ name: 'YACut Preview', version: '0.1.0' }, {});
+    const app = new App({ name: 'YACut Review Deck', version: '0.1.0' }, {});
     this.app = app;
 
     // Register handlers BEFORE connect() so no notifications are missed.

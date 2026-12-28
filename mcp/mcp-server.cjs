@@ -21267,6 +21267,81 @@ var DaemonManager = class {
     this.shuttingDown = false;
     return true;
   }
+  async getReviewNotes() {
+    const conn = this.getCurrentConnection();
+    if (!conn) {
+      return {
+        type: "review_notes",
+        draft_path: this.lastDraftPath ?? "",
+        resource_root: this.lastResourceRoot ?? "",
+        notes: []
+      };
+    }
+    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: "get_review_notes" });
+  }
+  async clearReviewNotes() {
+    const conn = this.getCurrentConnection();
+    if (!conn) {
+      return {
+        type: "review_notes",
+        draft_path: this.lastDraftPath ?? "",
+        resource_root: this.lastResourceRoot ?? "",
+        notes: []
+      };
+    }
+    return this.sendWsReviewNotesCommand(conn.wsUrl, { type: "clear_review_notes" });
+  }
+  sendWsReviewNotesCommand(wsUrl, cmd) {
+    const empty = {
+      type: "review_notes",
+      draft_path: this.lastDraftPath ?? "",
+      resource_root: this.lastResourceRoot ?? "",
+      notes: []
+    };
+    return new Promise((resolve, reject) => {
+      const ws = new wrapper_default(wsUrl);
+      let settled = false;
+      let sent = false;
+      const finish = (res, err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          ws.close();
+        } catch {
+        }
+        if (err) reject(err);
+        else resolve(res);
+      };
+      const timer = setTimeout(() => finish(empty), WS_COMMAND_TIMEOUT_MS);
+      ws.on("open", () => {
+        sent = true;
+        ws.send(JSON.stringify(cmd));
+      });
+      ws.on("message", (data, isBinary) => {
+        if (isBinary || !sent) return;
+        try {
+          const parsed = JSON.parse(data.toString("utf8"));
+          if (parsed && parsed.type === "review_notes" && Array.isArray(parsed.notes)) {
+            if (cmd.type === "clear_review_notes" && parsed.notes.length > 0) {
+              return;
+            }
+            finish({
+              type: "review_notes",
+              draft_path: typeof parsed.draft_path === "string" ? parsed.draft_path : "",
+              resource_root: typeof parsed.resource_root === "string" ? parsed.resource_root : "",
+              notes: parsed.notes
+            });
+          }
+        } catch {
+        }
+      });
+      ws.on("error", (err) => finish(empty, err));
+      ws.on("close", () => {
+        if (!settled) finish(empty);
+      });
+    });
+  }
   sendWsCommand(wsUrl, cmd, waitForState) {
     return new Promise((resolve, reject) => {
       const ws = new wrapper_default(wsUrl);
@@ -21372,8 +21447,8 @@ server.setRequestHandler(ListResourcesRequestSchema, async () => {
     resources: [
       {
         uri: APP_RESOURCE_URI,
-        name: "YACut Preview",
-        description: "Real-time YACut video preview player",
+        name: "YACut Review Deck",
+        description: "Real-time YACut video review deck with canvas annotations",
         mimeType: APP_MIME_TYPE,
         _meta: {
           ui: {
@@ -21414,8 +21489,8 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const openPreviewBase = {
     name: "open_preview",
-    title: "YACut Preview",
-    description: "Open the real-time YACut video preview player. Optionally loads a draft.json or media file.",
+    title: "YACut Review Deck",
+    description: "Open the real-time YACut Review Deck player. Optionally loads a draft.json or media file.",
     inputSchema: {
       type: "object",
       properties: {
@@ -21431,13 +21506,36 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       additionalProperties: false
     }
   };
+  const reviewNoteTools = [
+    {
+      name: "get_review_notes",
+      title: "Get Review Deck Notes",
+      description: "Read all pending review annotations (pin, rectangle, or smoothed closed lasso with exact timecode, normalized coordinates, and user edit notes) recorded in the active YACut Review Deck.",
+      inputSchema: {
+        type: "object",
+        properties: {},
+        additionalProperties: false
+      }
+    },
+    {
+      name: "clear_review_notes",
+      title: "Clear Review Deck Notes",
+      description: "Clear all resolved review annotations from the active YACut Review Deck canvas after applying edits and reloading the draft.",
+      inputSchema: {
+        type: "object",
+        properties: {},
+        additionalProperties: false
+      }
+    }
+  ];
   if (isWorkBuddyHost()) {
     return {
       tools: [
         {
           ...openPreviewBase,
-          description: "Start/reuse the local YACut preview server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl])."
-        }
+          description: "Start/reuse the local YACut Review Deck server and optionally load a draft.json or media file. Returns previewUrl for opening in WorkBuddy right results pane via present_files([previewUrl])."
+        },
+        ...reviewNoteTools
       ]
     };
   }
@@ -21453,17 +21551,18 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             entrypoints: [
               {
                 type: "aux_pane",
-                title: "YACut Preview",
+                title: "YACut Review Deck",
                 hideFloatingComposer: true
               },
               {
                 type: "global",
-                title: "YACut Preview"
+                title: "YACut Review Deck"
               }
             ]
           }
         }
       },
+      ...reviewNoteTools,
       {
         name: "get_preview_connection",
         title: "Get Preview Connection",
@@ -21557,6 +21656,64 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         token: connection.token,
         draftPath: connection.draftPath ?? "",
         resourceRoot: connection.resourceRoot ?? ""
+      }
+    };
+  }
+  if (name === "get_review_notes") {
+    const res = await daemon.getReviewNotes();
+    const count = res.notes.length;
+    const summaryLines = [];
+    if (count === 0) {
+      summaryLines.push("No pending review notes in YACut Review Deck.");
+    } else {
+      summaryLines.push(`Found ${count} review note(s) for "${res.draft_path || "(unloaded)"}":`);
+      res.notes.forEach((raw, idx) => {
+        const n = raw;
+        const tc = typeof n.timecode === "string" ? n.timecode : "00:00:00.000";
+        const shape = typeof n.shape === "string" ? n.shape : "pin";
+        const text = typeof n.text === "string" ? n.text : "";
+        const rect = n.rect;
+        if (shape === "rect" && rect && typeof rect.x1 === "number") {
+          const x1 = Math.round(rect.x1 * 100);
+          const y1 = Math.round((rect.y1 ?? 0) * 100);
+          const x2 = Math.round((rect.x2 ?? 0) * 100);
+          const y2 = Math.round((rect.y2 ?? 0) * 100);
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | \u6846\u9009\u533A\u57DF x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)] ${text}`
+          );
+        } else if (shape === "lasso" && rect && typeof rect.x1 === "number") {
+          const x1 = Math.round(rect.x1 * 100);
+          const y1 = Math.round((rect.y1 ?? 0) * 100);
+          const x2 = Math.round((rect.x2 ?? 0) * 100);
+          const y2 = Math.round((rect.y2 ?? 0) * 100);
+          const contour = Array.isArray(n.contour) ? n.contour.slice(0, 16).map((p) => `(${Math.round((p.x ?? 0) * 100)}%,${Math.round((p.y ?? 0) * 100)}%)`).join(" ") : "";
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | \u5708\u9009\u95ED\u5408\u533A\u57DF \u5916\u63A5\u6846 x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)${contour ? `; \u8F6E\u5ED3: ${contour}` : ""}] ${text}`
+          );
+        } else {
+          const px = Math.round((typeof n.normX === "number" ? n.normX : 0.5) * 100);
+          const py = Math.round((typeof n.normY === "number" ? n.normY : 0.5) * 100);
+          summaryLines.push(`${idx + 1}. [@${tc} | \u70B9\u9009\u4F4D\u7F6E (${px}%, ${py}%)] ${text}`);
+        }
+      });
+    }
+    return {
+      content: [{ type: "text", text: summaryLines.join("\n") }],
+      structuredContent: {
+        draftPath: res.draft_path,
+        resourceRoot: res.resource_root,
+        count,
+        notes: res.notes
+      }
+    };
+  }
+  if (name === "clear_review_notes") {
+    const res = await daemon.clearReviewNotes();
+    return {
+      content: [{ type: "text", text: "Cleared all review notes from YACut Review Deck." }],
+      structuredContent: {
+        draftPath: res.draft_path,
+        count: res.notes.length
       }
     };
   }

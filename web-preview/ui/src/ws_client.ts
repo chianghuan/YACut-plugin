@@ -3,12 +3,14 @@ import {
   type ClientCommand,
   type DecodedFrame,
   type PreviewStateMessage,
+  type ReviewNotesMessage,
 } from './protocol';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 
 export interface PreviewWsCallbacks {
   onState: (state: PreviewStateMessage) => void;
+  onReviewNotes?: (msg: ReviewNotesMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -97,9 +99,11 @@ export class PreviewWsClient {
       }
       if (typeof event.data === 'string') {
         try {
-          const parsed = JSON.parse(event.data) as PreviewStateMessage;
+          const parsed = JSON.parse(event.data) as PreviewStateMessage | ReviewNotesMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
+          } else if (parsed && parsed.type === 'review_notes') {
+            this.callbacks.onReviewNotes?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.
