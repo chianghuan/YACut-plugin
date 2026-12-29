@@ -102,6 +102,11 @@ export interface MessageBundle {
   exportTitle: string;
   exportPresetsLabel: string;
   exportMoreToggle: string;
+  exportMoreHint: string;
+  exportResetDefaults: string;
+  exportCopyPath: string;
+  exportCopied: string;
+  audioOnlyTag: string;
   exportOutputPathLabel: string;
   exportOutputPathPlaceholder: string;
   exportBrowseBtn: string;

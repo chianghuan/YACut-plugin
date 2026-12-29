@@ -45,6 +45,7 @@ export interface ExportStatusMessage {
   bytes_written?: number;
   elapsed_ms?: number;
   output_path?: string;
+  sidecar_paths?: string[];
   preset?: string;
   error?: string | null;
 }

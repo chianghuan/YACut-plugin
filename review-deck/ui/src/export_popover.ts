@@ -1,18 +1,22 @@
+import {
+  CODEC_CONTAINERS,
+  CODEC_OPTIONS,
+  CONTAINER_DEFAULT_CODEC,
+  FORMAT_OPTIONS,
+  PRESETS,
+  copyTextToClipboard,
+  escapeAttr,
+  escapeHtml,
+  formatElapsedMs,
+  replaceExtension,
+  type ExportStartPayload,
+  type PresetOption,
+} from './export_catalog';
 import { getLocale, msg } from './i18n';
-import { getPresetDisplayName, type PresetId } from './i18n/preset_labels';
+import { getPresetDisplayName } from './i18n/preset_labels';
 import type { ExportCapabilitiesMessage, ExportStatusMessage } from './protocol';
 
-export interface ExportStartPayload {
-  preset: string;
-  output_path?: string;
-  resolution?: string;
-  fps?: number;
-  codec?: string;
-  quality?: string;
-  format?: string;
-  subtitle_mode?: string;
-  subtitle_sidecar?: string;
-}
+export type { ExportStartPayload } from './export_catalog';
 
 export interface ExportPopoverDeps {
   btnEl: HTMLButtonElement;
@@ -21,71 +25,6 @@ export interface ExportPopoverDeps {
   onBrowseSavePath: (opts: { default_path?: string; format?: string }) => void;
   onStartExport: (payload: ExportStartPayload) => void;
   onCancelExport: () => void;
-}
-
-interface PresetOption {
-  id: PresetId;
-  spec: (srcFps: string, nativeSize: string) => string;
-  ext: string;
-  defaultCodec: string; // '' for audio-only
-  audioOnly?: boolean;
-}
-
-const PRESETS: readonly PresetOption[] = [
-  { id: 'youtube_1080p_sdr', spec: (f) => `H.264 · 1080p · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'bilibili_1080p60', spec: () => 'H.264 · 1080p · 60fps', ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'tiktok_1080p_vertical', spec: () => 'H.264 · 9:16 · 30fps', ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'youtube_4k_sdr', spec: (f) => `H.264 · 2160p · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'web_compat_h264', spec: (f, n) => `H.264 · ${n} · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'master_prores_422_hq', spec: (f) => `ProRes · MOV · ${f}`, ext: 'mov', defaultCodec: 'prores' },
-  { id: 'audio_podcast_m4a', spec: () => 'AAC 192k · 48kHz · M4A', ext: 'm4a', defaultCodec: '', audioOnly: true },
-  { id: 'audio_master_wav', spec: () => 'PCM f32 · 48kHz · WAV', ext: 'wav', defaultCodec: '', audioOnly: true },
-];
-
-const CODEC_OPTIONS: readonly {
-  id: string;
-  base: string;
-  alphaKey: 'codecNoAlpha' | 'codecAlphaMacOnly' | 'codecAlphaWebm' | 'codecAlphaProres';
-}[] = [
-  { id: 'h264', base: 'H.264', alphaKey: 'codecNoAlpha' },
-  { id: 'hevc', base: 'HEVC / H.265', alphaKey: 'codecAlphaMacOnly' },
-  { id: 'av1', base: 'AV1', alphaKey: 'codecNoAlpha' },
-  { id: 'vp9', base: 'VP9', alphaKey: 'codecAlphaWebm' },
-  { id: 'prores', base: 'ProRes', alphaKey: 'codecAlphaProres' },
-];
-
-const FORMAT_OPTIONS: readonly { id: string; label: string; audioOnly?: boolean }[] = [
-  { id: 'mp4', label: 'MP4' },
-  { id: 'mov', label: 'MOV' },
-  { id: 'mkv', label: 'MKV' },
-  { id: 'webm', label: 'WebM' },
-  { id: 'm4a', label: 'M4A (Audio)', audioOnly: true },
-  { id: 'wav', label: 'WAV (Audio)', audioOnly: true },
-];
-
-// Non-orthogonal codec <-> container compatibility matrix (first item is default container).
-const CODEC_CONTAINERS: Record<string, readonly string[]> = {
-  h264: ['mp4', 'mov', 'mkv'],
-  hevc: ['mp4', 'mov', 'mkv'],
-  av1: ['mp4', 'mkv', 'webm'],
-  vp9: ['webm', 'mkv'],
-  prores: ['mov'],
-};
-
-const CONTAINER_DEFAULT_CODEC: Record<string, string> = {
-  mp4: 'h264',
-  mov: 'prores',
-  mkv: 'h264',
-  webm: 'vp9',
-};
-
-function replaceExtension(filePath: string, newExt: string): string {
-  const trimmed = filePath.trim();
-  if (!trimmed || !newExt) return trimmed;
-  if (/\.[a-z0-9]{2,5}$/i.test(trimmed)) {
-    return trimmed.replace(/\.[a-z0-9]{2,5}$/i, `.${newExt}`);
-  }
-  return trimmed;
 }
 
 export class ExportPopoverController {
@@ -275,10 +214,28 @@ export class ExportPopoverController {
       label = m.exportFailed(st.error || 'Unknown error');
     }
 
-    const pathLine =
-      st.output_path && (st.state === 'running' || st.state === 'completed')
-        ? `<div class="export-output-path">${escapeHtml(st.output_path)}</div>`
-        : '';
+    const paths: string[] = [];
+    if (st.output_path && (st.state === 'running' || st.state === 'completed')) {
+      paths.push(st.output_path);
+    }
+    if (st.state === 'completed' && Array.isArray(st.sidecar_paths)) {
+      for (const sp of st.sidecar_paths) {
+        if (sp && !paths.includes(sp)) {
+          paths.push(sp);
+        }
+      }
+    }
+    const pathBlock = paths.length > 0
+      ? `<div class="export-path-list">${paths
+          .map(
+            (p) => `
+          <div class="export-path-item">
+            <span class="export-output-path" title="${escapeAttr(p)}">${escapeHtml(p)}</span>
+            <button type="button" class="export-copy-btn" data-copy-path="${escapeAttr(p)}">${escapeHtml(m.exportCopyPath)}</button>
+          </div>`,
+          )
+          .join('')}</div>`
+      : '';
 
     return `
       <div class="export-progress-box">
@@ -288,7 +245,7 @@ export class ExportPopoverController {
             ? `<div class="export-progress-bar"><div class="export-progress-fill" style="width:${pct}%"></div></div>`
             : ''
         }
-        ${pathLine}
+        ${pathBlock}
       </div>
     `;
   }
@@ -305,7 +262,7 @@ export class ExportPopoverController {
       const active = this.selectedPreset === p.id && !unsupported ? ' is-active' : '';
       const cls = `export-preset-card${active}${unsupported ? ' is-unsupported' : ''}`;
       const name = getPresetDisplayName(loc, p.id);
-      const spec = p.spec(m.srcFps, m.nativeSize);
+      const spec = p.spec(m.srcFps, m.nativeSize, m.audioOnlyTag);
       const titleAttr = unsupported && cap?.reason ? ` title="${escapeAttr(cap.reason)}"` : '';
       const specText = unsupported ? m.exportUnsupportedTag : spec;
       return `
@@ -323,8 +280,12 @@ export class ExportPopoverController {
       const cap = this.capabilities?.codecs?.[c.id];
       const unsupported = cap ? !cap.supported : false;
       const baseLabel = `${c.base} (${m[c.alphaKey]})`;
-      const label = unsupported ? `${baseLabel} [${m.exportUnsupportedTag}]` : baseLabel;
-      return opt(c.id, this.codec, label, unsupported);
+      const label = unsupported
+        ? `${baseLabel} [${m.exportUnsupportedTag}]`
+        : isAudioOnly
+          ? `${baseLabel} (${m.exportIncompatibleTag})`
+          : baseLabel;
+      return opt(c.id, this.codec, label, unsupported || isAudioOnly);
     }).join('');
 
     const formatOpts = FORMAT_OPTIONS.map((f) => {
@@ -332,6 +293,16 @@ export class ExportPopoverController {
       const label = compat ? f.label : `${f.label} (${m.exportIncompatibleTag})`;
       return opt(f.id, this.format, label, !compat);
     }).join('');
+
+    const hasOverrides = Boolean(
+      this.resolution ||
+        this.fps ||
+        this.codec ||
+        this.quality ||
+        this.format ||
+        this.subtitleMode ||
+        this.subtitleSidecar,
+    );
 
     this.deps.popoverEl.innerHTML = `
       <div class="pop-header">
@@ -351,11 +322,15 @@ export class ExportPopoverController {
           <button type="button" class="export-browse-btn" data-action="browse" ${isRunning || this.browsing ? 'disabled' : ''}>${m.exportBrowseBtn}</button>
         </div>
       </div>
-      <button type="button" class="export-more-btn" data-action="toggle-more" ${isRunning ? 'disabled' : ''}>
-        <span>${this.showMore ? '▾' : '▸'}</span>
-        <span>${m.exportMoreToggle}</span>
-      </button>
+      <div class="export-more-row">
+        <button type="button" class="export-more-btn" data-action="toggle-more" ${isRunning ? 'disabled' : ''}>
+          <span>${this.showMore ? '▾' : '▸'}</span>
+          <span>${m.exportMoreToggle}</span>
+        </button>
+        <button type="button" class="export-reset-btn" data-action="reset-overrides" ${isRunning || !hasOverrides ? 'disabled' : ''}>${escapeHtml(m.exportResetDefaults)}</button>
+      </div>
       <div class="export-advanced" ${this.showMore ? '' : 'hidden'}>
+        <div class="export-more-hint">${escapeHtml(m.exportMoreHint)}</div>
         <div class="export-grid">
           <div class="export-field">
             <label class="pop-label">${m.exportResLabel}</label>
@@ -382,7 +357,7 @@ export class ExportPopoverController {
           </div>
           <div class="export-field">
             <label class="pop-label">${m.exportCodecLabel}</label>
-            <select class="export-select" data-field="codec" ${isRunning ? 'disabled' : ''}>
+            <select class="export-select" data-field="codec" ${isRunning || isAudioOnly ? 'disabled' : ''}>
               ${opt('', this.codec, m.exportFollowPreset)}
               ${codecOpts}
             </select>
@@ -460,6 +435,22 @@ export class ExportPopoverController {
         this.renderPopover();
       });
 
+    this.deps.popoverEl
+      .querySelector('[data-action="reset-overrides"]')
+      ?.addEventListener('click', () => {
+        this.resolution = '';
+        this.fps = '';
+        this.codec = '';
+        this.quality = '';
+        this.format = '';
+        this.subtitleMode = '';
+        this.subtitleSidecar = '';
+        if (this.outputPath) {
+          this.outputPath = replaceExtension(this.outputPath, this.effectiveFormat());
+        }
+        this.renderPopover();
+      });
+
     this.deps.popoverEl.querySelector('[data-action="browse"]')?.addEventListener('click', () => {
       this.handleBrowsePath();
     });
@@ -487,6 +478,22 @@ export class ExportPopoverController {
     this.deps.popoverEl.querySelector('[data-action="cancel"]')?.addEventListener('click', () => {
       this.deps.onCancelExport();
     });
+
+    this.deps.popoverEl.querySelectorAll<HTMLButtonElement>('[data-copy-path]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const text = btn.dataset.copyPath || '';
+        if (!text) return;
+        void copyTextToClipboard(text).then((ok) => {
+          if (!ok) return;
+          btn.textContent = `✓ ${m.exportCopied}`;
+          btn.classList.add('is-copied');
+          window.setTimeout(() => {
+            btn.textContent = m.exportCopyPath;
+            btn.classList.remove('is-copied');
+          }, 1500);
+        });
+      });
+    });
   }
 
   private syncField(el: HTMLInputElement | HTMLSelectElement, isChange: boolean): void {
@@ -495,12 +502,22 @@ export class ExportPopoverController {
       this.outputPath = el.value;
       return;
     }
-    if (f === 'resolution') this.resolution = el.value;
-    else if (f === 'fps') this.fps = el.value;
-    else if (f === 'quality') this.quality = el.value;
-    else if (f === 'subtitle_mode') this.subtitleMode = el.value;
-    else if (f === 'subtitle_sidecar') this.subtitleSidecar = el.value;
-    else if (f === 'codec') {
+    if (f === 'resolution') {
+      this.resolution = el.value;
+      if (isChange) this.renderPopover();
+    } else if (f === 'fps') {
+      this.fps = el.value;
+      if (isChange) this.renderPopover();
+    } else if (f === 'quality') {
+      this.quality = el.value;
+      if (isChange) this.renderPopover();
+    } else if (f === 'subtitle_mode') {
+      this.subtitleMode = el.value;
+      if (isChange) this.renderPopover();
+    } else if (f === 'subtitle_sidecar') {
+      this.subtitleSidecar = el.value;
+      if (isChange) this.renderPopover();
+    } else if (f === 'codec') {
       this.codec = el.value;
       if (isChange) {
         const effCodec = this.effectiveCodec();
@@ -536,22 +553,4 @@ export class ExportPopoverController {
       }
     }
   }
-}
-
-function formatElapsedMs(ms?: number): string {
-  if (typeof ms !== 'number' || ms <= 0) return '';
-  if (ms < 1000) return `${ms}ms`;
-  const sec = ms / 1000;
-  if (sec < 60) return `${sec.toFixed(1)}s`;
-  const mins = Math.floor(sec / 60);
-  const rem = Math.round(sec % 60);
-  return `${mins}m ${rem}s`;
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function escapeAttr(s: string): string {
-  return escapeHtml(s).replace(/"/g, '&quot;');
 }

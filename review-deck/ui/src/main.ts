@@ -5,6 +5,7 @@ import './styles/timeline_annotations.css';
 import './styles/sticky_notes.css';
 import './styles/overlays.css';
 import './styles/popovers.css';
+import './styles/export_popover.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import { CanvasToolsController } from './canvas_tools';
