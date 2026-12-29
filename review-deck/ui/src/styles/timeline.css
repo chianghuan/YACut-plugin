@@ -1,3 +1,29 @@
+.controls {
+  position: relative;
+}
+
+.tl-resize-handle {
+  display: none;
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 9px;
+  cursor: ns-resize;
+  z-index: 11;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+.controls[data-expanded='true'] .tl-resize-handle {
+  display: block;
+}
+
+.tl-resize-handle:hover,
+.controls.is-resizing .tl-resize-handle {
+  background: rgba(99, 102, 241, 0.28);
+}
+
 /* Curtain-style centered expand/collapse pull tab */
 .tl-curtain-handle-row {
   display: flex;
@@ -6,7 +32,7 @@
   margin-bottom: -2px;
   pointer-events: none;
   position: relative;
-  z-index: 12;
+  z-index: 14;
 }
 
 .tl-curtain-btn {
@@ -71,19 +97,19 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: 0;
+  height: 0;
   opacity: 0;
   overflow: hidden;
   border-radius: 8px;
   background: var(--bg-primary);
   border: 1px solid transparent;
-  transition: max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 180ms ease,
     border-color 200ms ease;
 }
 
 .controls[data-expanded='true'] .timeline-panel {
-  max-height: var(--tl-max-h, 200px);
+  height: var(--tl-h, 176px);
   opacity: 1;
   border-color: var(--border-primary);
 }
@@ -92,27 +118,10 @@
   transition: none;
 }
 
-.tl-resize-handle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 6px;
-  cursor: ns-resize;
-  z-index: 11;
-  background: transparent;
-  transition: background-color 120ms ease;
-}
-
-.tl-resize-handle:hover,
-.controls.is-resizing .tl-resize-handle {
-  background: rgba(99, 102, 241, 0.32);
-}
-
 .timeline-body {
   display: flex;
+  flex: 1;
   min-height: 0;
-  max-height: calc(var(--tl-max-h, 200px) - 2px);
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 6px;

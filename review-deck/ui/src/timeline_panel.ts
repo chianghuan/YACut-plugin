@@ -37,8 +37,8 @@ export interface TimelinePanelDeps {
 
 const MAX_PX_PER_SEC = 2000; // Up to 20px per 10ms minor tick (50ms major tick = 100px)
 const TL_HEIGHT_STORAGE_KEY = 'yacut_review_deck_tl_height';
-const DEFAULT_TL_HEIGHT_PX = 200;
-const MIN_TL_HEIGHT_PX = 96;
+const DEFAULT_TL_HEIGHT_PX = 176;
+const MIN_TL_HEIGHT_PX = 92;
 
 export class TimelinePanelController {
   private readonly deps: TimelinePanelDeps;
@@ -229,7 +229,7 @@ export class TimelinePanelController {
 
   private applyPanelHeight(px: number, persist: boolean): void {
     this.panelHeightPx = this.clampPanelHeight(px);
-    this.deps.footerEl.style.setProperty('--tl-max-h', `${this.panelHeightPx}px`);
+    this.deps.footerEl.style.setProperty('--tl-h', `${this.panelHeightPx}px`);
     if (persist) {
       try {
         window.localStorage.setItem(TL_HEIGHT_STORAGE_KEY, String(this.panelHeightPx));
