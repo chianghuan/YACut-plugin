@@ -152,6 +152,7 @@ npm run release
 - [x] **`references/recipes.md`、`references/recipes/` & `references/long-form-scale.md`**：拆分按需懒加载的 5 套高频剪辑 Recipe（口播去气口粗剪、9:16 竖屏花字+局部霓虹+SRT、卡点转场混剪、Log IDT 调色、透明视频导出），并补充长视频分窗听译与 `> 25` 切片确定性 Python 组装器手册。
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**：精简并定稿常驻安全与工作流护栏规则（含 Cursor `.mdc` 规则）。
 - [ ] **（后续联动 `YACut-cli` P0-2）实时内联 Shader 创作流**：接入 `inline_effect`（GLSL 450 运行时编译）与 `yacut effect check` / `yacut effect pack` 指导（未完成）。
+- [ ] **（后续联动 `YACut-cli` 字幕 Phase 2）外挂 `subtitle` 轨局部特效支持**：在现有整轨全局 `text_style` 基础上，支持对外挂 `.srt` / `.asr.json` 字幕按句/词或关键词声明局部 `spans[]` 与局部 `[start, end)` `.yafx` 特效覆盖（未完成）。
 
 ### 2. 前置分发、测试与打包
 - [ ] **`YACut-cli` 预编译分发**：在 `YACut-cli` 补齐 GitHub Releases 跨平台预编译包 + Homebrew Tap / Scoop 安装说明，并在本仓补充一键安装指引（未完成）。

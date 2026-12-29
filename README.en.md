@@ -153,6 +153,7 @@ This runs:
 - [x] **`references/recipes.md`, `references/recipes/` & `references/long-form-scale.md`**: Modular lazy-loaded Edit Script + Draft v1 recipes (talking-head silence trim, 9:16 vertical titles + local neon + SRT, beat-synced montage, Log IDT grading, alpha export) plus the long-form scaling playbook (`<= 5 min` chunked ASR, subagent isolation, and deterministic Python assembly for `> 25` clips).
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
 - [ ] **Inline GLSL Shader Authoring (coordinated with `YACut-cli` P0-2)**: Integrate `inline_effect` runtime compilation and `yacut effect check` / `yacut effect pack` guidance (TODO).
+- [ ] **External `subtitle` Track Partial Effects (coordinated with `YACut-cli` Subtitle Phase 2)**: Extend external `.srt` / `.asr.json` subtitle tracks beyond track-global `text_style` to support per-cue / keyword `spans[]` and partial-span `[start, end)` `.yafx` effect overrides (TODO).
 
 ### 2. Prerequisites, Testing & Packaging
 - [ ] **Prebuilt `YACut-cli` Distribution**: Ship cross-platform GitHub Releases binaries + Homebrew Tap / Scoop instructions in `YACut-cli` and link them here (TODO).
