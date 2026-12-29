@@ -103,6 +103,19 @@ body {
   min-width: 0;
 }
 
+.brand-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.brand-icon {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
 .brand {
   font-weight: 600;
   font-size: 12px;

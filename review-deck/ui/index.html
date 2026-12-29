@@ -9,7 +9,37 @@
     <div id="app" class="preview-shell">
       <header class="topbar">
         <div class="topbar-left">
-          <span class="brand">YACut Review Deck</span>
+          <span class="brand-wrap">
+            <svg class="brand-icon" viewBox="0 0 512 512" width="18" height="18" aria-hidden="true">
+              <defs>
+                <linearGradient id="yacut-vi-g" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#EF5932" />
+                  <stop offset="100%" stop-color="#BF222B" />
+                </linearGradient>
+                <clipPath id="yacut-vi-sq">
+                  <rect width="512" height="512" rx="115" />
+                </clipPath>
+              </defs>
+              <rect width="512" height="512" rx="115" fill="url(#yacut-vi-g)" />
+              <g clip-path="url(#yacut-vi-sq)" fill="#FFFFFF">
+                <g transform="translate(-4, 12)">
+                  <rect x="-24" y="104" width="118" height="28" rx="4" />
+                  <rect x="116" y="104" width="92" height="28" rx="4" />
+                  <polygon points="230,104 347.65,104 342.75,132 230,132" />
+                  <polygon points="-24,150 339.6,150 309.5,322 -24,322" />
+                  <rect x="-24" y="340" width="118" height="28" rx="4" />
+                  <rect x="116" y="340" width="92" height="28" rx="4" />
+                  <polygon points="230,340 306.35,340 301.45,368 230,368" />
+                </g>
+                <g transform="translate(8, -18)">
+                  <polygon points="379.65,104 536,104 536,132 374.75,132" />
+                  <polygon points="371.6,150 536,150 536,322 341.5,322" />
+                  <polygon points="338.35,340 536,340 536,368 333.45,368" />
+                </g>
+              </g>
+            </svg>
+            <span class="brand">YACut Review Deck</span>
+          </span>
           <span id="draft-badge" class="draft-badge" title="No draft loaded">No draft</span>
           <span id="conn-status" class="conn-status" data-state="connecting" title="Connecting to preview server">
             <span class="conn-dot"></span>
