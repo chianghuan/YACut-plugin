@@ -318,6 +318,8 @@ export class PreviewControls {
     }
     this.playBtn.title = m.playTitle;
     this.muteBtn.title = m.muteTitle;
+    this.errorDismiss.title = m.close;
+    this.errorDismiss.setAttribute('aria-label', m.close);
     this.setConnectionStatus(this.lastConnStatus, this.lastConnDetail);
   }
 

@@ -1,4 +1,5 @@
-import { msg } from './i18n';
+import { getLocale, msg } from './i18n';
+import { getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
 import type { TimelineMessage } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 import { TimelinePlayheadClock } from './timeline_clock';
@@ -134,6 +135,9 @@ export class TimelinePanelController {
 
   public refreshLocale(): void {
     this.deps.toggleBtn.title = msg().curtainTitle;
+    if (this.deps.resizeHandleEl) {
+      this.deps.resizeHandleEl.title = getCanvasToolsCopy(getLocale()).tlResizeTitle;
+    }
   }
 
   public clearSelection(): void {
