@@ -4,9 +4,11 @@ description: >-
   Edit, analyze, transcribe, plan, validate, visually inspect, preview, and
   export multi-track video, audio, rich-text titles, word-level subtitles,
   color-managed HDR/Log footage, and .yafx GPU effects/transitions using the
-  local YACut CLI (`yacut`). Use whenever the user asks to cut, trim, merge,
-  speed-change, subtitle, grade, add transitions or text animations to
-  videos/audio, or inspect/fix a YACut Draft v1 JSON.
+  local YACut CLI (`yacut`), with built-in editorial craft guardrails,
+  storyline/pacing choreography, and industry editing templates. Use whenever
+  the user asks to cut, trim, merge, speed-change, subtitle, grade, add
+  transitions or text animations to videos/audio, plan an Edit Script, or
+  inspect/fix a YACut Draft v1 JSON.
 license: MIT
 compatibility: >-
   Requires the local `yacut` CLI binary on PATH (installed separately from
@@ -14,16 +16,16 @@ compatibility: >-
   Windows with terminal execution access.
 metadata:
   author: Jiang Huan
-  version: "1.1.0"
+  version: "1.2.0"
   repository: https://github.com/chianghuan/YACut-plugin
   engine_repository: https://github.com/chianghuan/YACut-cli
 ---
 
 # YACut Video Editor Skill
 
-Drive the local `yacut` CLI to perform deterministic, color-managed, multi-track video and audio editing via **YACut Draft v1 JSON**.
+Drive the local `yacut` CLI to perform deterministic, color-managed, multi-track video and audio editing via **YACut Draft v1 JSON** paired with bundled editorial craft & genre templates (`references/craft/`).
 
-> **Core Principle**: Route by project scale (**Fast-Path** vs. **Full Director SOP** via `yacut-craft`), triage media **Text/ASR-first** (`probe` + `audio analyze` + external subtitles or LLM-native word-level `.asr.json` before targeted `contact-sheet` sampling), validate offline, verify `1–3` representative composition frames, and **stop at YACut Review Deck for user review—never run `yacut export` automatically unless the user explicitly asks to export**.
+> **Core Principle**: Route by project scale (**Fast-Path** vs. **Full Director SOP** via `references/craft/`), triage media **Text/ASR-first** (`probe` + `audio analyze` + external subtitles or LLM-native word-level `.asr.json` before targeted `contact-sheet` sampling), validate offline, verify `1–3` representative composition frames against aesthetic veto gates, and **stop at YACut Review Deck for user review—never run `yacut export` automatically unless the user explicitly asks to export**.
 
 ---
 
@@ -40,8 +42,22 @@ yacut presets --json
 
 - **If `yacut` is missing on `PATH`**: Stop and ask the user to install `yacut` from [YACut.CLI](https://github.com/chianghuan/YACut-cli). **Never** execute remote `curl | sh` installers without explicit user consent.
 - **Route Workflow Depth (By Clip Count + Cumulative Raw Duration + Intent)**:
-  - **Fast-Path (轻量快通道)**: **`<= 3` source clips AND `<= 3 min` (`180 s`) total raw footage AND explicit user instructions** (e.g., trim head/tail, prune dead air + subtitle one talking-head clip, speed-compress a short screencast, add a title). Write a **5–8 line Mini Edit Plan** and proceed directly to `draft.json`.
-  - **Full Director SOP (导演全流程)**: **`> 3` source clips OR `> 3 min` cumulative raw footage OR open-ended creative editing** (montage, vlog, multi-clip narrative, promo). Load **`yacut-craft`** (`SKILL.md` + `pacing-and-storyboard.md` + 1 matching template; fall back to [references/editorial-craft.md](references/editorial-craft.md) only if `yacut-craft` is absent) and follow its 6-step Director Funnel + Edit Script.
+  - **Long-Form & Multi-Clip Scale Gate**: Whenever **any single clip `> 5 min` (`300,000 ms`)**, **cumulative speech-bearing footage `> 10 min` (`600,000 ms`)**, **OR the planned timeline exceeds `25` clips**, also load **[references/long-form-scale.md](references/long-form-scale.md)** before transcribing audio or assembling `draft.json` (`<= 5 min` chunked ASR, subagent context isolation, and deterministic `work/build_draft.py` + timeline-remapped `.asr.json`).
+  - **Fast-Path (轻量快通道)**: **`<= 3` source clips AND `<= 3 min` (`180 s`) total raw footage AND explicit user instructions** (e.g., trim head/tail, prune dead air + subtitle one talking-head clip, speed-compress a short screencast, add a title). Load **[references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md)**, write a **5–8 line Mini Edit Plan**, and proceed directly to `draft.json`.
+  - **Full Director SOP (导演全流程)**: **`> 3` source clips OR `> 3 min` cumulative raw footage OR open-ended creative editing** (montage, vlog, multi-clip narrative, promo, interview, ceremony, or custom genre). Load **[references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md)** + **[references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md)**, plus **at most 1 matching Industry Template** below (**optional**—never force-fit!):
+
+| Content Type | 中文场景 | Template Reference | Primary Editorial Driver |
+| :--- | :--- | :--- | :--- |
+| **Talking-Head / Knowledge / Commentary** | 口播快剪 | [references/craft/templates/talking-head.md](references/craft/templates/talking-head.md) | Spoken clarity, dead-air/stumble pruning, B-roll/punch-in coverage, clean subtitles |
+| **9:16 Vertical Montage / Short-Form Reel** | 9:16 竖屏混剪 | [references/craft/templates/vertical-reel.md](references/craft/templates/vertical-reel.md) | 2-second hook, musical energy cuts, 3-Zone Framing for wide clips, `9:16` safe zones |
+| **Narrative / Travel / Lifestyle Vlog** | Vlog 叙事 | [references/craft/templates/vlog.md](references/craft/templates/vlog.md) | Proactive story proposal, chapter curation, live room tone, J/L cuts, Turn Quiet Drop |
+| **Brand Film / Product Launch / Promo** | 品牌/产品宣传片 | [references/craft/templates/brand-promo.md](references/craft/templates/brand-promo.md) | Problem-to-solution arc, hero product framing, disciplined brand palette, steady CTA |
+| **Tutorial / Screencast / Walkthrough** | 教程与录屏讲解 | [references/craft/templates/tutorial-screencast.md](references/craft/templates/tutorial-screencast.md) | Outcome-first hook, `>= 1080p` UI legibility, wait/typing speed compression, clear cursor/terminal |
+
+  - **No Matching Template or User Declines Templates** *(follow [references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md) §1.5 — skip `templates/*.md`)*:
+    - **Priority Law**: **`User Explicit Intent > Director Funnel > Industry Templates`**, while **Physical & Aesthetic Guardrails (`scale <= 1.8x`, clean color, speech breath margins + `15–30 ms` fades, zero fabrication, Step 6 Veto Gates, Step 7 Review Deck stop) ALWAYS apply**.
+    - **Template-Free / Chronological Clean Assembly / User Script**: When the user asks for no-frills chronological assembly (*"别套模板 / 按顺序去废片顺剪"*) or provides a custom script, keep capture/script order, prune only misfires/dead air/NG retakes, and do **not** impose 3-act shuffling, artificial `1.5 s` hooks, unrequested titles, or unrequested BGM.
+    - **Unmatched / Hybrid / Reference-Driven Genres**: Never shoehorn interviews, ceremonies, live music/dance, sports/gaming, or documentaries into an ill-fitting template—derive pacing from first principles (primary driver, pause semantics, intact action/performance protection, diegetic-first sound), scope secondary rules to bounded chapters in hybrid edits, or extract measured ASL & mix directly from a user-supplied reference video.
 
 ### Step 2 — Text/ASR-First Multimodal Media Funnel
 
@@ -92,7 +108,7 @@ Screen all assets with cheap text/audio signals **first** so 10–50 clip projec
 
 ### Step 3 — Edit Plan & Engineering Budget Check
 
-Follow **`yacut-craft`** (or [references/editorial-craft.md](references/editorial-craft.md) quick card) to produce either a **5–8 line Mini Edit Plan** (Fast-Path) or a **Standard Edit Script** (Full Director SOP), verifying these YACut engineering rules before writing JSON:
+Follow the loaded `references/craft/` guides to produce either a **5–8 line Mini Edit Plan** (Fast-Path) or a **Standard Edit Script** (Full Director SOP), verifying these YACut engineering rules before writing JSON:
 - **Source media budget**: `source.in + (timeline.end - timeline.start) * speed <= asset_duration_ms` (plus unused handle on both sides for `layout: "handle"` `.yafx` transitions).
 - **Unified breath margins**: `40–80 ms` when cutting directly against `audio analyze` waveform/silence edges; `80–120 ms` pre-onset / `150–220 ms` post-offset when cutting from word-level ASR timestamps, plus `15–30 ms` `fade_in`/`fade_out`.
 - **Dialogue leveling & 2-state section BGM**: Level spoken clips toward a shared LUFS baseline via linear `volume = 10 ^ ((target_lufs - measured_lufs) / 20)`; shape BGM with a clean 2-state section envelope (`0.05–0.10` under speech sections with `< 0.8 s` pause hysteresis; `0.40–0.70` on pure visual sections).
@@ -101,8 +117,8 @@ Follow **`yacut-craft`** (or [references/editorial-craft.md](references/editoria
 
 Translate the plan 1-to-1 into `draft.json`:
 - Consult [references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md) for exact field names, coordinate systems, and L1/L2/L3 hot-reload boundaries.
-- Consult [references/presets-and-effects.md](references/presets-and-effects.md) for workflow/export presets and external `.yafx` effect/transition parameters (omitted/missing `transition.asset` falls back cleanly to a hard cut).
-- Consult [references/recipes.md](references/recipes.md) for tested patterns. When iterating on framing, volume, styling, or keyframes, patch **only L1 `params`**.
+- Consult [references/presets-and-effects.md](references/presets-and-effects.md) for workflow/export presets, external `.yafx` parameters, and custom on-demand `.yafx` authoring rules (omitted/missing `transition.asset` falls back cleanly to a hard cut).
+- Consult [references/recipes.md](references/recipes.md) to lazy-load **only the 1 matching recipe** under `references/recipes/*.md` (and use [references/long-form-scale.md](references/long-form-scale.md) `work/build_draft.py` whenever assembling `> 25` clips). When iterating on framing, volume, styling, or keyframes, patch **only L1 `params`**.
 
 ### Step 5 — Offline Validation & Auto-Repair
 
@@ -123,7 +139,7 @@ yacut inspect-video draft.json --resource-root . -o work/preview_sheet.jpg --con
 yacut inspect-video draft.json --resource-root . --at 1500 -o work/check_1500ms.png --format png --json
 ```
 
-Verify against [references/editorial-craft.md](references/editorial-craft.md) (`scale <= 1.8x` subject clarity, `>= 4.5:1` text contrast, zero face/UI/safe-zone collision, proper Log/HDR color). Fix any failing L1 `params` and re-check only the affected timestamp.
+Verify against [references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md) (Section 6 Veto Checklist: `scale <= 1.8x` subject clarity, `>= 4.5:1` text contrast, zero face/UI/safe-zone collision, proper Log/HDR color). Fix any failing L1 `params` and re-check only the affected timestamp.
 
 ### Step 7 — YACut Review Deck Delivery *(Default Stopping Point — Do NOT Auto-Export)*
 
@@ -131,15 +147,20 @@ Once `draft.json` passes `validate` and Step 6, **open or refresh YACut Review D
 
 1. **Antigravity (`aux_pane` MCP App — when `open_preview` MCP tool is available)**:
    - Call `open_preview(draft_path, resource_root)` to focus and hot-reload the right-side **YACut Review Deck** pane.
-2. **WorkBuddy, Doubao Office (豆包办公), Claude Code, Cursor & Codex (Pure CLI)**:
-   ```bash
-   yacut preview open <draft.json> --resource-root <dir> --json
-   ```
-   - **WorkBuddy**: call `present_files([preview_url])` (do **not** pass `--open-browser`).
-   - **Doubao Office**: open `preview_url` in the preview panel or present as a clickable link.
-   - **Terminal-only agents**: pass `--open-browser` on first open (`yacut preview open <draft.json> --resource-root <dir> --open-browser --json`), omitting `--open-browser` on subsequent hot-reloads.
-3. **Annotation Feedback Loop**:
-   - When the user clicks **「马上修改」** or asks to apply review notes: fetch notes via `get_review_notes` (MCP) or `yacut preview notes --json` (CLI) → patch `draft.json` (preferring L1 `params`) → `yacut validate` → reload Review Deck → clear resolved notes via `clear_review_notes` or `yacut preview clear-notes --json`.
+2. **Pure CLI Clients (WorkBuddy, Doubao Office, Claude Code, Cursor, Codex, Gemini CLI, OpenClaw, Trae, Windsurf, Copilot, Cline, Roo Code)**:
+   - Pass `--static-html <SKILL_DIR>/assets/preview.html` (where `<SKILL_DIR>` is the directory containing this `SKILL.md`) so the Review Deck Web UI resolves reliably regardless of install path (`open` also accepts a standalone media file `<draft.json|media>` and `--cpu` for software-renderer fallback):
+     ```bash
+     yacut preview open <draft.json> --resource-root <dir> --static-html <SKILL_DIR>/assets/preview.html --json
+     ```
+   - **Verify load state**: Top-level `"ok": true` only confirms the daemon responded—always verify `state.loaded == true` and absence of `state.error` in the JSON output (`yacut preview status --json` checks daemon state; `yacut preview stop --json` shuts it down).
+   - **Surface `preview_url` by host**:
+     - **WorkBuddy**: call `present_files([preview_url])` (do **not** pass `--open-browser`).
+     - **Doubao Office**: open `preview_url` in the preview panel or present as a clickable link.
+     - **Terminal-only agents**: add `--open-browser` on initial open, omitting `--open-browser` on subsequent hot-reloads (`reused: true`).
+3. **Annotation Feedback Loop & Coordinate Mapping**:
+   - When the user clicks **「马上修改」** or asks to apply review notes, fetch notes via `get_review_notes` (MCP) or `yacut preview notes --json` (CLI).
+   - **CLI `notes[]` schema & coordinate conversion**: Each note contains `timecode` (`"HH:MM:SS.mmm"`), `shape` (`"pin"` | `"rect"` | `"lasso"`), `text`, and **top-left-origin `[0.0, 1.0]` normalized canvas coordinates** (`normX`/`normY` for `"pin"`, `rect.{x1, y1, x2, y2}` bounding box for `"rect"`/`"lasso"`, plus `contour[{x, y}]` for `"lasso"`). When translating a note's target position to `draft.json` L1 `params.clips.<id>.{x, y}` (**center-origin** offset where `(0.0, 0.0)` is canvas center), convert via **`x = normX - 0.5`** and **`y = normY - 0.5`** (for `subtitle_position`, convert to edge `margin_x` / `margin_y`).
+   - Patch `draft.json` (preferring L1 `params`) → `yacut validate` → reload Review Deck (`open_preview` or `yacut preview open`) → clear resolved notes via `clear_review_notes` or `yacut preview clear-notes --json`.
 
 ### Step 8 — Explicit-Only Final Export (`yacut export`)
 
@@ -170,8 +191,8 @@ yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709
 1. **Relative POSIX Paths Only**: All `assets` and `idt.lut` paths must be relative POSIX paths from `--resource-root` (e.g. `"media/a.mp4"`). **Never** use leading `/`, `\`, drive letters (`C:`), or `content://` URIs.
 2. **Three Distinct Time Coordinate Systems** (monotonically non-decreasing `t`):
    - `tracks[].clips[].timeline.{start, end}`: **timeline integer ms** (`[start, end)`, `0 <= start < end`).
-   - `params.clips.*` & `params.tracks.*` & clip `effects` keyframes: **clip-local ms** (`0` = clip start).
-   - Transition `params.effects.<transition_id>.args.*` keyframes: **normalized progress `[0.0, 1.0]`**.
+   - `params.clips.*`, `params.tracks.*`, and **all** clip filter `params.effects.<clip_effect_id>.args.*` (including partial-span `[start, end)` text `.yafx` filters): **clip-local ms** (`0` = clip start).
+   - Transition `params.effects.<transition_id>.args.*` keyframes **only**: **normalized progress `[0.0, 1.0]`**.
 3. **Omit `source.out`**: Specify only `"source": { "in": <ms> }`.
 4. **L2 `clip.effects[]` vs L1 `text_style.spans[]`**: Styled text overrides belong in L1 `spans[]`; partial-span `.yafx` GPU filters belong in **L2 `clip.effects[]`** with 0-based UTF-32 `[start, end)` indices.
 5. **External `.yafx` Transitions & Handle Margin**: `from_clip` and `to_clip` must satisfy `from.end == to.start` on the same video track. Declare external `.yafx` packages in `assets{}` (omitted/missing `asset` falls back to a hard cut) and ensure sufficient source handle in `layout: "handle"`.
@@ -185,8 +206,10 @@ yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709
 
 ## Reference Documentation
 
-- **`yacut-craft` Skill** *(load alongside `yacut-editor` when installed; [YACut-craft](https://github.com/chianghuan/YACut-craft))* — Canonical Fast/Full Director SOP, 6-step Pre-Edit Funnel, aesthetic guardrails, and 5 industry editing templates.
-- **[references/editorial-craft.md](references/editorial-craft.md)** — 1-page visual & audio guardrails quick card.
+- **[references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md)** — Aspect-ratio integrity (`scale <= 1.8x`, 3-Zone / diptych framing), anti-AI-slop restraint, typography/safe zones, honest conflict pushback, and composition veto gates.
+- **[references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md)** — Fast/Full track routing, 6-step Pre-Edit Director Funnel, speech breath margins, LUFS leveling, 2-state section BGM mixing, and Standard Edit Script format.
+- **`references/craft/templates/*.md`** — 5 industry editing templates (`talking-head`, `vertical-reel`, `vlog`, `brand-promo`, `tutorial-screencast`).
 - **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)** — Draft v1 schema, L3/L2/L1 rules, animation syntax, and `validate` error-code table.
-- **[references/presets-and-effects.md](references/presets-and-effects.md)** — Workflow/export presets, preflight rules, and `.yafx` effect/transition parameters.
-- **[references/recipes.md](references/recipes.md)** — End-to-end Edit Scripts + validated Draft v1 JSON recipes.
+- **[references/presets-and-effects.md](references/presets-and-effects.md)** — Workflow/export presets, preflight rules, `.yafx` parameters, and custom on-demand `.yafx` package authoring spec.
+- **[references/long-form-scale.md](references/long-form-scale.md)** — Chunked `<= 5 min` ASR, subagent context isolation (`> 10 min` speech), and deterministic Python `draft.json` + `.asr.json` builder (`> 25` clips).
+- **[references/recipes.md](references/recipes.md)** — Lazy-load index for modular Edit Scripts + validated Draft v1 JSON recipes (`references/recipes/*.md`).

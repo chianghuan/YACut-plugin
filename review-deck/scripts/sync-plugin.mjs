@@ -8,14 +8,20 @@ const __dirname = path.dirname(__filename);
 const reviewDeckRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(reviewDeckRoot, '..');
 const distDir = path.join(reviewDeckRoot, 'dist');
+const repoMcpDir = path.join(repoRoot, 'mcp');
 
-const htmlSrc = path.join(distDir, 'preview.html');
-const mcpSrc = path.join(distDir, 'mcp-server.cjs');
+const htmlSrc = fs.existsSync(path.join(distDir, 'preview.html'))
+  ? path.join(distDir, 'preview.html')
+  : path.join(repoMcpDir, 'preview.html');
+const mcpSrc = fs.existsSync(path.join(distDir, 'mcp-server.cjs'))
+  ? path.join(distDir, 'mcp-server.cjs')
+  : path.join(repoMcpDir, 'mcp-server.cjs');
+
 const skillDirSrc = path.join(repoRoot, 'skills', 'yacut-editor');
 const skillMdSrc = path.join(skillDirSrc, 'SKILL.md');
 const rulesSrc = path.join(repoRoot, 'rules', 'AGENTS.md');
 
-function resolveCraftSkillDir() {
+function resolveCraftReferencesDir() {
   const candidates = [];
   if (process.env.YACUT_CRAFT_DIR) {
     candidates.push(path.resolve(process.env.YACUT_CRAFT_DIR));
@@ -23,15 +29,15 @@ function resolveCraftSkillDir() {
   candidates.push(path.resolve(repoRoot, '..', 'YACut-craft'));
   candidates.push(path.join(repoRoot, '.cache', 'external-skills', 'yacut-craft'));
   for (const dir of candidates) {
-    const skillDir = path.join(dir, 'skills', 'yacut-craft');
-    if (fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
-      return skillDir;
+    const refsDir = path.join(dir, 'skills', 'yacut-craft', 'references');
+    if (fs.existsSync(path.join(refsDir, 'aesthetic-guardrails.md'))) {
+      return refsDir;
     }
   }
   return null;
 }
 
-const craftSkillDirSrc = resolveCraftSkillDir();
+const craftRefsSrc = resolveCraftReferencesDir();
 
 for (const file of [htmlSrc, mcpSrc]) {
   if (!fs.existsSync(file)) {
@@ -44,8 +50,12 @@ function copyPair(targetMcpDir, label) {
   fs.mkdirSync(targetMcpDir, { recursive: true });
   const htmlDst = path.join(targetMcpDir, 'preview.html');
   const mcpDst = path.join(targetMcpDir, 'mcp-server.cjs');
-  fs.copyFileSync(htmlSrc, htmlDst);
-  fs.copyFileSync(mcpSrc, mcpDst);
+  if (path.resolve(htmlSrc) !== path.resolve(htmlDst)) {
+    fs.copyFileSync(htmlSrc, htmlDst);
+  }
+  if (path.resolve(mcpSrc) !== path.resolve(mcpDst)) {
+    fs.copyFileSync(mcpSrc, mcpDst);
+  }
   const htmlKiB = (fs.statSync(htmlDst).size / 1024).toFixed(1);
   const mcpKiB = (fs.statSync(mcpDst).size / 1024).toFixed(1);
   console.log(`[${label}] Synced preview.html (${htmlKiB} KiB) & mcp-server.cjs (${mcpKiB} KiB) -> ${targetMcpDir}`);
@@ -54,6 +64,7 @@ function copyPair(targetMcpDir, label) {
 function copyDirRecursive(srcDir, dstDir) {
   fs.mkdirSync(dstDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (entry.name === '.DS_Store' || entry.name === 'Thumbs.db') continue;
     const src = path.join(srcDir, entry.name);
     const dst = path.join(dstDir, entry.name);
     if (entry.isDirectory()) {
@@ -64,36 +75,56 @@ function copyDirRecursive(srcDir, dstDir) {
   }
 }
 
+function replaceDirClean(srcDir, dstDir) {
+  fs.rmSync(dstDir, { recursive: true, force: true });
+  copyDirRecursive(srcDir, dstDir);
+}
+
 function syncPureSkill(targetSkillDir, label) {
-  copyDirRecursive(skillDirSrc, targetSkillDir);
+  replaceDirClean(skillDirSrc, targetSkillDir);
   const assetsDir = path.join(targetSkillDir, 'assets');
   fs.mkdirSync(assetsDir, { recursive: true });
   fs.copyFileSync(htmlSrc, path.join(assetsDir, 'preview.html'));
   const htmlKiB = (fs.statSync(path.join(assetsDir, 'preview.html')).size / 1024).toFixed(1);
-  console.log(`[${label}] Synced pure skill + assets/preview.html (${htmlKiB} KiB) -> ${targetSkillDir}`);
+  console.log(`[${label}] Synced unified skill (with references/craft/) + assets/preview.html (${htmlKiB} KiB) -> ${targetSkillDir}`);
 }
 
-function syncCraftSkill(targetCraftDir, label) {
-  if (!craftSkillDirSrc) return;
-  copyDirRecursive(craftSkillDirSrc, targetCraftDir);
-  console.log(`[${label}] Synced yacut-craft skill -> ${targetCraftDir}`);
+function removeLegacyStandaloneCraft(targetCraftDir, label) {
+  if (fs.existsSync(targetCraftDir)) {
+    fs.rmSync(targetCraftDir, { recursive: true, force: true });
+    console.log(`[${label}] Removed legacy standalone yacut-craft skill dir: ${targetCraftDir}`);
+  }
 }
 
-// 1. Always update repo root mcp/ outputs and skill assets/preview.html.
-copyPair(path.join(repoRoot, 'mcp'), 'repo');
+// 1. Update repo root mcp/ outputs, skill assets/preview.html, and bundled references/craft/.
+copyPair(repoMcpDir, 'repo');
 fs.mkdirSync(path.join(skillDirSrc, 'assets'), { recursive: true });
 fs.copyFileSync(htmlSrc, path.join(skillDirSrc, 'assets', 'preview.html'));
 
-// 2. Sync to local Antigravity plugin (MCP App + Skill + Rules) if present.
+const legacyEditorialCard = path.join(skillDirSrc, 'references', 'editorial-craft.md');
+if (fs.existsSync(legacyEditorialCard)) {
+  fs.rmSync(legacyEditorialCard, { force: true });
+  console.log(`[repo] Removed legacy fallback card: ${legacyEditorialCard}`);
+}
+
+const repoCraftRefsDst = path.join(skillDirSrc, 'references', 'craft');
+if (craftRefsSrc) {
+  replaceDirClean(craftRefsSrc, repoCraftRefsDst);
+  console.log(`[repo] Synced upstream YACut-craft references -> ${repoCraftRefsDst}`);
+} else if (!fs.existsSync(path.join(repoCraftRefsDst, 'aesthetic-guardrails.md'))) {
+  console.error(`Missing YACut-craft references (checked YACUT_CRAFT_DIR, ../YACut-craft, and .cache/external-skills/yacut-craft).`);
+  process.exit(1);
+}
+removeLegacyStandaloneCraft(path.join(repoRoot, 'skills', 'yacut-craft'), 'repo');
+
+// 2. Sync to local Antigravity plugin (MCP App + unified yacut-editor Skill + Rules) if present.
 const home = os.homedir();
 const agyPluginDir = path.join(home, '.gemini', 'config', 'plugins', 'yacut-editor');
 if (fs.existsSync(agyPluginDir)) {
   copyPair(path.join(agyPluginDir, 'mcp'), 'antigravity');
-  if (fs.existsSync(skillMdSrc) && fs.existsSync(path.join(agyPluginDir, 'skills', 'yacut-editor'))) {
-    copyDirRecursive(skillDirSrc, path.join(agyPluginDir, 'skills', 'yacut-editor'));
-  }
-  if (craftSkillDirSrc && fs.existsSync(path.join(agyPluginDir, 'skills'))) {
-    syncCraftSkill(path.join(agyPluginDir, 'skills', 'yacut-craft'), 'antigravity');
+  if (fs.existsSync(skillMdSrc) && fs.existsSync(path.join(agyPluginDir, 'skills'))) {
+    replaceDirClean(skillDirSrc, path.join(agyPluginDir, 'skills', 'yacut-editor'));
+    removeLegacyStandaloneCraft(path.join(agyPluginDir, 'skills', 'yacut-craft'), 'antigravity');
   }
   if (fs.existsSync(rulesSrc) && fs.existsSync(path.join(agyPluginDir, 'rules'))) {
     fs.copyFileSync(rulesSrc, path.join(agyPluginDir, 'rules', 'AGENTS.md'));
@@ -111,7 +142,7 @@ const wbPluginDir = path.join(
 );
 if (fs.existsSync(wbPluginDir)) {
   syncPureSkill(path.join(wbPluginDir, 'skills', 'yacut-editor'), 'workbuddy-plugin');
-  syncCraftSkill(path.join(wbPluginDir, 'skills', 'yacut-craft'), 'workbuddy-plugin');
+  removeLegacyStandaloneCraft(path.join(wbPluginDir, 'skills', 'yacut-craft'), 'workbuddy-plugin');
   fs.copyFileSync(
     path.join(repoRoot, '.codebuddy-plugin', 'plugin.json'),
     path.join(wbPluginDir, '.codebuddy-plugin', 'plugin.json'),
@@ -129,7 +160,7 @@ if (fs.existsSync(wbPluginDir)) {
 const wbUserSkillDir = path.join(wbRoot, 'skills', 'yacut-editor');
 if (fs.existsSync(path.join(wbRoot, 'skills'))) {
   syncPureSkill(wbUserSkillDir, 'workbuddy-user-skill');
-  syncCraftSkill(path.join(wbRoot, 'skills', 'yacut-craft'), 'workbuddy-user-skill');
+  removeLegacyStandaloneCraft(path.join(wbRoot, 'skills', 'yacut-craft'), 'workbuddy-user-skill');
 }
 // Remove legacy yacut-preview entry from ~/.workbuddy/mcp.json if present.
 const wbUserMcpPath = path.join(wbRoot, 'mcp.json');
@@ -151,5 +182,5 @@ const doubaoSkillsDir = path.join(home, 'Doubao', 'skills');
 if (fs.existsSync(doubaoSkillsDir)) {
   const doubaoTarget = path.join(doubaoSkillsDir, 'yacut-editor');
   syncPureSkill(doubaoTarget, 'doubao');
-  syncCraftSkill(path.join(doubaoSkillsDir, 'yacut-craft'), 'doubao');
+  removeLegacyStandaloneCraft(path.join(doubaoSkillsDir, 'yacut-craft'), 'doubao');
 }

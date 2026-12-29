@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Cross-platform YACut-plugin validator and clean ZIP packager.
+"""Cross-platform YACut-plugin validator, craft drift-checker, and clean ZIP packager.
 
-Resolves external skills declared in external-skills.json (e.g. YACut-craft) and produces
-four clearly named, 100% portable, POSIX-path, __MACOSX-free archives under dist/:
-  1. dist/yacut-editor-common.zip      — Universal pure-CLI Skill ZIP (SKILL.md at root + references/craft/ merged, zero MCP)
-  2. dist/yacut-craft-common.zip       — Standalone YACut Craft Skill ZIP (SKILL.md at root, aesthetics/pacing/templates, zero MCP)
-  3. dist/yacut-editor-doubao.zip      — Doubao Office (豆包办公「添加插件」, plugin.json + skills/yacut-editor + skills/yacut-craft, zero MCP)
-  4. dist/yacut-editor-antigravity.zip — Antigravity full MCP App plugin (includes aux_pane Review Deck + skills/yacut-editor + skills/yacut-craft)
+Verifies that upstream external skills declared in external-skills.json (YACut-craft) are
+in byte-for-byte sync with the vendored `skills/yacut-editor/references/craft/` directory
+(so both Git-clone installs and ZIP archives carry identical single-entry `yacut-editor`
+skills), and produces three clearly named, 100% portable, POSIX-path, __MACOSX-free
+archives under dist/:
+  1. dist/yacut-editor-common.zip      — Universal pure-CLI Skill ZIP (SKILL.md at root + references/craft/, zero MCP)
+  2. dist/yacut-editor-doubao.zip      — Doubao Office (豆包办公「添加插件」, plugin.json + skills/yacut-editor, zero MCP)
+  3. dist/yacut-editor-antigravity.zip — Antigravity full MCP App plugin (includes aux_pane Review Deck + skills/yacut-editor)
 """
 
 import json
@@ -66,8 +68,19 @@ PURE_SKILL_PLUGIN_FILES = [
 IGNORED_NAMES = {".DS_Store", "Thumbs.db"}
 
 
-def resolve_external_skills() -> dict[str, pathlib.Path]:
-    print("==> [1/3] Resolving external skills from external-skills.json ...")
+def _collect_rel_files(base_dir: pathlib.Path) -> dict[str, bytes]:
+    if not base_dir.is_dir():
+        return {}
+    out: dict[str, bytes] = {}
+    for p in sorted(base_dir.rglob("*")):
+        if p.is_file() and p.name not in IGNORED_NAMES:
+            rel = p.relative_to(base_dir).as_posix()
+            out[rel] = p.read_bytes()
+    return out
+
+
+def resolve_and_verify_external_skills() -> dict[str, pathlib.Path]:
+    print("==> [1/3] Resolving external skills & checking vendored references/craft/ sync ...")
     cfg_path = ROOT / "external-skills.json"
     if not cfg_path.is_file():
         sys.exit("Missing external-skills.json")
@@ -126,17 +139,34 @@ def resolve_external_skills() -> dict[str, pathlib.Path]:
             source_label = f"git:{repo_url}@{ref}"
 
         skill_dir = repo_dir / "skills" / name
-        skill_md = skill_dir / "SKILL.md"
-        if not skill_md.is_file():
-            sys.exit(f"External skill '{name}' missing SKILL.md at {skill_md}")
-
-        skill_text = skill_md.read_text(encoding="utf-8")
-        if not skill_text.startswith("---") or f"name: {name}" not in skill_text or "description:" not in skill_text:
-            sys.exit(f"Invalid YAML frontmatter in external skill {skill_md}")
+        refs_dir = skill_dir / "references"
+        if not (refs_dir / "aesthetic-guardrails.md").is_file():
+            sys.exit(f"External skill '{name}' missing references/aesthetic-guardrails.md at {refs_dir}")
 
         resolved[name] = skill_dir
         print(f"  [OK] {name} <- {source_label}")
 
+    craft_dir = resolved.get("yacut-craft")
+    if craft_dir is None:
+        sys.exit("Missing required external skill 'yacut-craft'")
+
+    upstream_files = _collect_rel_files(craft_dir / "references")
+    vendored_dir = ROOT / "skills" / "yacut-editor" / "references" / "craft"
+    vendored_files = _collect_rel_files(vendored_dir)
+    if upstream_files != vendored_files:
+        only_up = sorted(set(upstream_files) - set(vendored_files))
+        only_ven = sorted(set(vendored_files) - set(upstream_files))
+        diff_content = sorted(
+            k for k in (set(upstream_files) & set(vendored_files)) if upstream_files[k] != vendored_files[k]
+        )
+        sys.exit(
+            "Drift detected between upstream YACut-craft and skills/yacut-editor/references/craft/!\n"
+            f"  missing in vendored: {only_up}\n"
+            f"  stale in vendored:   {only_ven}\n"
+            f"  content mismatch:    {diff_content}\n"
+            "Run `node review-deck/scripts/sync-plugin.mjs` to sync before packaging."
+        )
+    print(f"  [OK] skills/yacut-editor/references/craft/ ({len(vendored_files)} files in exact sync)")
     return resolved
 
 
@@ -145,6 +175,14 @@ def validate_manifests() -> None:
     if (ROOT / "mcp.json").exists():
         sys.exit(
             "Forbidden root mcp.json detected: non-Antigravity clients must run pure CLI Skill with zero MCP."
+        )
+    if (ROOT / "skills" / "yacut-craft").exists():
+        sys.exit(
+            "Unexpected standalone skills/yacut-craft/ detected: YACut-craft must be bundled under skills/yacut-editor/references/craft/."
+        )
+    if (ROOT / "skills" / "yacut-editor" / "references" / "editorial-craft.md").exists():
+        sys.exit(
+            "Legacy fallback card skills/yacut-editor/references/editorial-craft.md must be removed (superseded by references/craft/aesthetic-guardrails.md)."
         )
 
     for rel in MANIFESTS:
@@ -167,6 +205,8 @@ def validate_manifests() -> None:
         "mcp/preview.html",
         "skills/yacut-editor/SKILL.md",
         "skills/yacut-editor/assets/preview.html",
+        "skills/yacut-editor/references/craft/aesthetic-guardrails.md",
+        "skills/yacut-editor/references/craft/pacing-and-storyboard.md",
         "rules/AGENTS.md",
         "rules/yacut-editor.mdc",
     ):
@@ -178,6 +218,16 @@ def validate_manifests() -> None:
     skill_text = (ROOT / "skills/yacut-editor/SKILL.md").read_text(encoding="utf-8")
     if not skill_text.startswith("---") or "name: yacut-editor" not in skill_text or "description:" not in skill_text:
         sys.exit("Invalid SKILL.md YAML frontmatter (missing name/description)")
+
+    templates_dir = ROOT / "skills/yacut-editor/references/craft/templates"
+    template_files = sorted(p for p in templates_dir.glob("*.md") if p.is_file())
+    if not template_files:
+        sys.exit("No industry templates found under skills/yacut-editor/references/craft/templates/")
+    for tpl in template_files:
+        expected_link = f"references/craft/templates/{tpl.name}"
+        if expected_link not in skill_text:
+            sys.exit(f"Industry template '{expected_link}' is not linked in skills/yacut-editor/SKILL.md")
+    print(f"  [OK] All {len(template_files)} industry templates linked in skills/yacut-editor/SKILL.md")
 
     mdc_text = (ROOT / "rules/yacut-editor.mdc").read_text(encoding="utf-8")
     if not mdc_text.startswith("---") or "description:" not in mdc_text:
@@ -195,32 +245,21 @@ def _write_dir_to_zip(zf: zipfile.ZipFile, src_dir: pathlib.Path, arc_prefix: st
             zf.write(p, arcname)
 
 
-def build_zips(external_skills: dict[str, pathlib.Path]) -> None:
+def build_zips() -> None:
     print("==> [3/3] Building clean platform-named ZIP archives ...")
     DIST.mkdir(parents=True, exist_ok=True)
     skill_dir = ROOT / "skills" / "yacut-editor"
-    craft_dir = external_skills.get("yacut-craft")
-    if craft_dir is None:
-        sys.exit("Missing required external skill 'yacut-craft'")
 
-    # Remove any legacy/old-named ZIPs so dist/ only contains the 4 clear platform archives.
+    # Remove any legacy/old-named ZIPs (such as yacut-craft-common.zip) so dist/ only contains the 3 unified archives.
     for old_zip in DIST.glob("*.zip"):
         old_zip.unlink()
 
-    # 1. Universal pure-CLI Skill ZIP (SKILL.md at archive root + yacut-craft references merged under references/craft/, zero MCP).
+    # 1. Universal pure-CLI Skill ZIP (SKILL.md at archive root + bundled references/craft/, zero MCP).
     common_zip = DIST / "yacut-editor-common.zip"
     with zipfile.ZipFile(common_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         _write_dir_to_zip(zf, skill_dir)
-        craft_refs = craft_dir / "references"
-        if craft_refs.is_dir():
-            _write_dir_to_zip(zf, craft_refs, "references/craft")
 
-    # 2. Standalone YACut Craft Skill ZIP (SKILL.md at archive root, zero MCP).
-    craft_zip = DIST / "yacut-craft-common.zip"
-    with zipfile.ZipFile(craft_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        _write_dir_to_zip(zf, craft_dir)
-
-    # 3. Doubao Office (豆包办公「添加插件」直接上传 — plugin.json + skills/yacut-editor + skills/yacut-craft, zero MCP).
+    # 2. Doubao Office (豆包办公「添加插件」直接上传 — plugin.json + skills/yacut-editor with references/craft/, zero MCP).
     doubao_zip = DIST / "yacut-editor-doubao.zip"
     with zipfile.ZipFile(doubao_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel in PURE_SKILL_PLUGIN_FILES:
@@ -228,9 +267,8 @@ def build_zips(external_skills: dict[str, pathlib.Path]) -> None:
             if p.is_file():
                 zf.write(p, rel)
         _write_dir_to_zip(zf, skill_dir, "skills/yacut-editor")
-        _write_dir_to_zip(zf, craft_dir, "skills/yacut-craft")
 
-    # 4. Antigravity full MCP App plugin ZIP (includes both skills/yacut-editor and skills/yacut-craft).
+    # 3. Antigravity full MCP App plugin ZIP (includes aux_pane Review Deck + skills/yacut-editor with references/craft/).
     agy_zip = DIST / "yacut-editor-antigravity.zip"
     with zipfile.ZipFile(agy_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel in AGY_PLUGIN_FILES:
@@ -238,26 +276,22 @@ def build_zips(external_skills: dict[str, pathlib.Path]) -> None:
             if p.is_file():
                 zf.write(p, rel)
         _write_dir_to_zip(zf, skill_dir, "skills/yacut-editor")
-        _write_dir_to_zip(zf, craft_dir, "skills/yacut-craft")
 
     print(
         f"  [OK] {common_zip.name} ({common_zip.stat().st_size / 1024:.1f} KiB) -> Universal Skill ZIP (yacut-editor + references/craft/, zero MCP)"
     )
     print(
-        f"  [OK] {craft_zip.name} ({craft_zip.stat().st_size / 1024:.1f} KiB) -> Standalone YACut Craft Skill ZIP (aesthetics/pacing/templates, zero MCP)"
+        f"  [OK] {doubao_zip.name} ({doubao_zip.stat().st_size / 1024:.1f} KiB) -> 豆包办公「添加插件」(plugin.json + skills/yacut-editor, zero MCP)"
     )
     print(
-        f"  [OK] {doubao_zip.name} ({doubao_zip.stat().st_size / 1024:.1f} KiB) -> 豆包办公「添加插件」(plugin.json + yacut-editor + yacut-craft, zero MCP)"
-    )
-    print(
-        f"  [OK] {agy_zip.name} ({agy_zip.stat().st_size / 1024:.1f} KiB) -> Antigravity 完整插件 (含右侧 aux_pane MCP App + yacut-editor + yacut-craft)"
+        f"  [OK] {agy_zip.name} ({agy_zip.stat().st_size / 1024:.1f} KiB) -> Antigravity 完整插件 (含右侧 aux_pane MCP App + skills/yacut-editor)"
     )
 
 
 def main() -> None:
-    external_skills = resolve_external_skills()
+    resolve_and_verify_external_skills()
     validate_manifests()
-    build_zips(external_skills)
+    build_zips()
 
 
 if __name__ == "__main__":

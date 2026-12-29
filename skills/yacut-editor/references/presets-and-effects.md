@@ -85,7 +85,7 @@ Every transition and clip filter in YACut (including `cross_dissolve.yafx`) runs
 | `glow_burn_wipe.yafx` | `com.yacut.transition.glow_burn_wipe` | Multi-pass bloom + Lua burn wipe | `intensity`: `f64` (`1.0`, `[0, 2]`), `glow`: `f64` (`1.2`, `[0, 3]`), `blur_passes`: `i64` (`2`, `[1, 4]`), `edge_color`: `rgba` (`[1.0, 0.45, 0.1, 1.0]`) |
 
 ### Official `.yafx` Clip Filters (`tracks[].clips[].effects[]`)
-> Clip filter keyframe `t` uses **clip-local ms** (or normalized progress `[0.0, 1.0]` on `text` partial-span effects; verify via `inspect-video`).
+> **All** clip filter keyframes (both whole-clip filters and `text` partial-span `[start, end)` filters) evaluate `t` in **clip-local integer/float ms** (`0` = clip start to `clip_duration_ms`)—**never** normalized `[0.0, 1.0]` (which applies only to `tracks[].transitions[]`).
 
 | Package File | Package ID | Notes | Parameters (`name`: `type`, default, `[min, max]`) |
 | :--- | :--- | :--- | :--- |
@@ -93,12 +93,71 @@ Every transition and clip filter in YACut (including `cross_dissolve.yafx`) runs
 | `text_neon_fire.yafx` | `com.yacut.filter.text_neon_fire` | Neon glow/fire halo with `bounds_padding: 28px` (ideal for partial-span `[start, end)` on `text` clips) | `intensity`: `f64` (`1.45`, `[0, 3]`), `radius`: `f64` (`15.0`, `[1, 32]`), `shimmer_speed`: `f64` (`2.4`, `[0, 10]`), `glow_color`: `rgba` (`[1.0, 0.38, 0.08, 1.0]`) |
 
 ### Dynamic On-Demand `.yafx` Transition / Filter Authoring
-Transitions and filters are **not** restricted to the packages above. Whenever a cut calls for a tailored visual transition (e.g., directional whip/motion wipe, luma/exposure flash, soft bokeh dissolve, iris/shutter reveal, chromatic glitch) and `glslangValidator` + `spirv-val` + `spirv-cross` are available, generate a custom `.yafx` package on demand:
+Transitions and filters are **not** restricted to the packages above. Whenever a cut or visual accent calls for a bespoke shader (e.g., directional whip/motion wipe, luma/exposure flash, soft bokeh dissolve, iris/shutter reveal, prism split, custom glow) and `glslangValidator` + `spirv-val` + `spirv-cross` are on `PATH`, author and pack a custom `.yafx` package on demand following these exact `pack_yafx.py` contracts:
 
-1. Write `<pkg_dir>/package.json` (`"kind": "transition"`, `params[]`, and `textures[]` binding `1 -> u_tex_a (input_a)` and `2 -> u_tex_b (input_b)`).
-2. Write `<pkg_dir>/shaders/main.frag` (`#version 450`, `layout(location = 0) in vec2 v_uv`, `layout(location = 0) out vec4 out_color`, `layout(set = 0, binding = 0, std140) uniform Params { float u_progress; float u_duration_sec; vec2 u_resolution; ... };` with premultiplied RGBA output; optional Lua 5.4 `scripts/eval.lua` for multi-pass or derived curves).
-3. Compile & pack deterministically via `pack_yafx.py`:
-   ```bash
-   python3 <YACut-cli>/tools/pack_yafx.py <pkg_dir> -o work/effects/<custom_transition>.yafx
+1. **`<pkg_dir>/package.json` Schema (All Mandatory Fields)**:
+   - **Top-level required**: `"schema_version": 1`, non-empty `"id"` (e.g. `"com.custom.transition.whip_wipe"`), non-empty `"version"` (`"1.0.0"`), and `"kind"` (`"transition"` | `"filter"` | `"generator"`).
+   - **Optional `"bounds_padding"`** (clip/text filters that expand pixels outside glyph/frame bounds, e.g. glow/drop-shadow, in `[0, 2048]` canvas px): uniform number `28.0` or `{"top": 28, "right": 28, "bottom": 28, "left": 28}`.
+   - **`"params"` array**: Each parameter **must** declare `"name"`, `"type"` (`"f64"` | `"i64"` | `"bool"` | `"vec2"` | `"vec3"` | `"vec4"` | `"rgba"` | `"string"`), and **`"default"`** (plus optional `"min"`, `"max"`, `"animatable": true`).
+   - **`"textures"` array (Multi-Input Support — up to 8 slots per pass, `binding` in `1..8`)**:
+     - Each entry requires `"binding"` (`1..8`; `0` is reserved for the UBO), `"name"` (**must match the GLSL `uniform sampler2D` identifier 1-to-1**), `"source"`, and optional `"filter"` (`"linear"` | `"nearest"`) & `"address"` (`"clamp"` | `"repeat"` | `"mirrored_repeat"`).
+     - **5 supported `"source"` types**:
+       - `"input_a"`: primary timeline frame (outgoing clip A in a transition, or the host clip in a clip filter).
+       - `"input_b"`: secondary timeline frame (**valid in `kind: "transition"` only** — incoming clip B; clip filters attached to a single clip have only `input_a` from the timeline, plus arbitrary `package_asset` / multi-pass `rt_*` / `builtin` textures).
+       - `"package_asset"`: static image bundled inside `<pkg_dir>/` (e.g. `"path": "assets/noise.png"`, `"color_mode": "data"` for raw masks/noise/LUTs or `"working_color"` for color overlays).
+       - `"prev_pass"` / `"builtin"` (`"path": "builtin:black" | "builtin:white" | "builtin:transparent"`): multi-pass ping-pong and fallback slots.
+   - **Single-pass vs. multi-pass shaders**: Omit `"entry_shader"` to default to `"shaders/main.frag"` (single pass), or declare `"shaders": { "blur_h": "shaders/blur_h.frag", "combine": { "glsl": "shaders/combine.frag", "textures": [...] } }` for multi-pass pipelines.
+
+2. **GLSL 450 & SPIR-V 1.3 Mobile-Safe Shader Contract (`shaders/*.frag`)**:
+   - **Header & Varying I/O**: `#version 450` with entry point `void main()`. The engine drives a built-in fullscreen triangle providing **only one vertex varying input** `layout(location = 0) in vec2 v_uv;` (**UV origin `(0, 0)` is top-left, `(1, 1)` is bottom-right** — do not flip Y) and **one color attachment output** `layout(location = 0) out vec4 out_color;`.
+   - **Color & Alpha Space**: Both sampled timeline textures (`u_tex_a`, `u_tex_b`) and `out_color` use **linear-light premultiplied RGBA** (`rgb` is already multiplied by `a`; `color_rgba` params are auto-converted from UI sRGB to linear RGB by the engine).
+   - **UBO & Uniform Naming (`set = 0, binding = 0, std140`, `<= 16 KB`)**:
+     - **System uniforms (exact 4 names only — do NOT invent `u_time` or `iTime`)**: `float u_progress;` (`[0, 1]`), `float u_duration_sec;`, `vec2 u_resolution;`, `float u_aspect;`.
+     - **Scriptless auto-mapping**: Without a Lua script, every non-system UBO field **must** be named `<param>` or `u_<param>` matching an entry in `params[]` (or mapped explicitly via `"uniform_map": { "u_field": "param_name" }`).
+   - **Mobile-Safe SPIR-V Gate**: Texture bindings must use `layout(set = 0, binding = 1..8) uniform sampler2D ...;`. Do **not** use `double`/`float64`, `int64`, dynamic array indexing of samplers, or any `OpExtension`.
+
+   Minimal single-pass transition example (`package.json` + `shaders/main.frag`):
+   ```json
+   {
+     "schema_version": 1,
+     "id": "com.custom.transition.directional_whip",
+     "version": "1.0.0",
+     "kind": "transition",
+     "params": [
+       { "name": "blur_strength", "type": "f64", "default": 0.6, "min": 0.0, "max": 2.0 }
+     ],
+     "textures": [
+       { "binding": 1, "name": "u_tex_a", "source": "input_a", "filter": "linear", "address": "clamp" },
+       { "binding": 2, "name": "u_tex_b", "source": "input_b", "filter": "linear", "address": "clamp" }
+     ]
+   }
    ```
-4. Reference `"fx_custom": "work/effects/<custom_transition>.yafx"` in `draft.json` `assets{}` and inspect midpoint frames with `yacut inspect-video` in Step 6.
+   ```glsl
+   #version 450
+   layout(location = 0) in vec2 v_uv;
+   layout(location = 0) out vec4 out_color;
+   layout(set = 0, binding = 0, std140) uniform Params {
+     float u_progress;
+     float u_blur_strength;
+   };
+   layout(set = 0, binding = 1) uniform sampler2D u_tex_a;
+   layout(set = 0, binding = 2) uniform sampler2D u_tex_b;
+   void main() {
+     float s = u_progress * u_progress * (3.0 - 2.0 * u_progress);
+     vec2 uv_a = clamp(v_uv + vec2(s, 0.0), vec2(0.0), vec2(1.0));
+     vec2 uv_b = clamp(v_uv - vec2(1.0 - s, 0.0), vec2(0.0), vec2(1.0));
+     out_color = mix(texture(u_tex_a, uv_a), texture(u_tex_b, uv_b), s);
+   }
+   ```
+
+3. **Optional Lua 5.4 Derived Curves & Multi-Pass Orchestration (`scripts/eval.lua`)**:
+   - Declare `"script": { "engine": "lua54", "entry": "scripts/eval.lua", "function": "eval" }` in `package.json`.
+   - Implement pure deterministic `function eval(sys, params)` (`sys` fields: `progress`, `duration_sec`, `width`, `height`, `aspect`; sandbox limits: `<= 10,000` instructions, `<= 2 MiB` RAM, pure `math`/`table`/bounded `string` only — no `io`/`os`/`require`/`math.random`/`string.gsub`):
+     - **Single-pass return**: `return { u_derived_a = ..., u_derived_b = ... }`.
+     - **Multi-pass return (`<= 16` passes)**: `return { passes = { { shader = "blur_h", scale = 0.5, inputs = { u_src = "input_a" }, output = "rt_ping", uniforms = { ... } }, { shader = "combine", inputs = { u_tex_a = "input_a", u_tex_b = "input_b", u_glow = "rt_ping", u_mask = "pkg:assets/noise.png" }, output = "final", uniforms = { ... } } } }` (intermediate `scale` in `[0.0625, 1.0]`; only the final pass uses `output = "final"`).
+
+4. **Compile, Pack & Verify**:
+   ```bash
+   python3 <YACut-cli>/tools/pack_yafx.py <pkg_dir> -o work/effects/<custom_name>.yafx
+   ```
+   Reference `"fx_custom": "work/effects/<custom_name>.yafx"` in `draft.json` `assets{}` and inspect midpoint frames with `yacut inspect-video` in Step 6.
