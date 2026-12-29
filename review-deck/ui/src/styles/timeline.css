@@ -142,7 +142,7 @@
 }
 
 .tl-labels {
-  width: 128px;
+  width: 108px;
   flex-shrink: 0;
   border-right: 1px solid var(--border-primary);
   background: var(--bg-secondary);
@@ -225,6 +225,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  padding-left: 6px;
   overflow-x: hidden;
   overflow-y: hidden;
   background: var(--bg-primary);

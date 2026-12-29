@@ -325,7 +325,7 @@ export class TimelinePanelController {
         if (ev.deltaY !== 0) {
           ev.preventDefault();
           const rect = this.deps.scrollEl.getBoundingClientRect();
-          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - rect.left);
+          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, Math.max(0, ev.clientX - rect.left - 6));
         }
       },
       { passive: false },
