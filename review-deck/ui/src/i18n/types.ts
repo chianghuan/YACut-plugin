@@ -61,6 +61,8 @@ export interface MessageBundle {
   notesCount: (n: number) => string;
   notesHeader: (n: number) => string;
   clearAll: string;
+  clearConfirmPrompt: string;
+  confirm: string;
   close: string;
   delete: string;
   cancel: string;

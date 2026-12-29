@@ -202,12 +202,14 @@ export function renderNotesDrawer(params: {
   header.innerHTML = `
     <span>${m.notesHeader(notes.length)}</span>
     <div style="display:flex;align-items:center;gap:6px;">
+      <span class="notes-clear-prompt" data-action="clear-prompt" hidden>${m.clearConfirmPrompt}</span>
       <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">${m.clearAll}</button>
       <button type="button" class="sticky-btn" data-action="cancel-clear" hidden>${m.cancel}</button>
       <button type="button" class="sticky-close-btn" data-action="close-drawer" aria-label="${m.close}">×</button>
     </div>
   `;
   header.querySelector('[data-action="close-drawer"]')?.addEventListener('click', onCloseDrawer);
+  const clearPrompt = header.querySelector<HTMLElement>('[data-action="clear-prompt"]');
   const clearBtn = header.querySelector<HTMLButtonElement>('[data-action="clear-all"]');
   const cancelClearBtn = header.querySelector<HTMLButtonElement>('[data-action="cancel-clear"]');
   if (clearBtn) {
@@ -217,6 +219,7 @@ export function renderNotesDrawer(params: {
       armed = false;
       clearBtn.classList.remove('is-confirming');
       clearBtn.textContent = m.clearAll;
+      if (clearPrompt) clearPrompt.hidden = true;
       if (cancelClearBtn) cancelClearBtn.hidden = true;
       if (resetTimer !== null) {
         window.clearTimeout(resetTimer);
@@ -228,7 +231,8 @@ export function renderNotesDrawer(params: {
       if (!armed) {
         armed = true;
         clearBtn.classList.add('is-confirming');
-        clearBtn.textContent = `${m.clearAll}?`;
+        clearBtn.textContent = m.confirm;
+        if (clearPrompt) clearPrompt.hidden = false;
         if (cancelClearBtn) cancelClearBtn.hidden = false;
         resetTimer = window.setTimeout(resetConfirm, 5000);
         return;
