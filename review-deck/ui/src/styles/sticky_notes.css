@@ -252,12 +252,13 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
 .notes-toggle-btn:hover:not(:disabled) {
   border-color: #d97706;
-  background: var(--bg-primary);
+  background: #d97706;
+  color: #ffffff;
 }
 
 .notes-toggle-btn:disabled {
@@ -282,6 +283,12 @@
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.notes-toggle-btn:hover:not(:disabled) .notes-badge-count {
+  background: #ffffff;
+  color: #b45309;
 }
 
 .apply-now-btn {
