@@ -78,12 +78,14 @@ export function renderStickySvg(params: {
   };
 
   // 1. Committed rect & lasso shapes.
+  const editingNoteId = popoverState?.mode === 'edit' ? popoverState.noteId : undefined;
   notes.forEach((note) => {
     const openEdit = () => onEditNote(note);
+    const hl = editingNoteId === note.id ? ' is-highlighted' : '';
     if (note.shape === 'rect' && note.rect) {
-      addRectEl(note.rect, 'sticky-shape sticky-shape-hit', openEdit, note.id);
+      addRectEl(note.rect, `sticky-shape sticky-shape-hit${hl}`, openEdit, note.id);
     } else if (note.shape === 'lasso' && note.contour && note.contour.length >= 3) {
-      addClosedCurveEl(note.contour, 'sticky-shape sticky-shape-hit', openEdit, note.id);
+      addClosedCurveEl(note.contour, `sticky-shape sticky-shape-hit${hl}`, openEdit, note.id);
     }
   });
 
@@ -116,10 +118,11 @@ export function renderStickyPins(params: {
   layerEl: HTMLElement;
   loaded: boolean;
   notes: ReviewStickyNote[];
+  editingNoteId?: string;
   toStagePx: NormToPxFn;
   onEditNote: (note: ReviewStickyNote) => void;
 }): void {
-  const { layerEl, loaded, notes, toStagePx, onEditNote } = params;
+  const { layerEl, loaded, notes, editingNoteId, toStagePx, onEditNote } = params;
   layerEl.querySelectorAll('.sticky-pin').forEach((el) => el.remove());
   if (!loaded) return;
 
@@ -127,7 +130,8 @@ export function renderStickyPins(params: {
     if (note.shape === 'timeline') return;
     const pin = document.createElement('button');
     pin.type = 'button';
-    pin.className = `sticky-pin sticky-pin-${note.shape}`;
+    const hl = editingNoteId === note.id ? ' is-highlighted' : '';
+    pin.className = `sticky-pin sticky-pin-${note.shape}${hl}`;
     pin.dataset.noteId = note.id;
     pin.textContent = String(idx + 1);
     pin.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}] ${note.text}`;
@@ -167,6 +171,7 @@ export function renderNotesDrawer(params: {
   notesDrawerEl: HTMLElement;
   drawerOpen: boolean;
   notes: ReviewStickyNote[];
+  onCloseDrawer: () => void;
   onClearAll: () => void;
   onSelectNote: (note: ReviewStickyNote) => void;
   onHoverNote?: (note: ReviewStickyNote | null) => void;
@@ -176,6 +181,7 @@ export function renderNotesDrawer(params: {
     notesDrawerEl,
     drawerOpen,
     notes,
+    onCloseDrawer,
     onClearAll,
     onSelectNote,
     onHoverNote,
@@ -195,9 +201,42 @@ export function renderNotesDrawer(params: {
   header.className = 'notes-drawer-header';
   header.innerHTML = `
     <span>${m.notesHeader(notes.length)}</span>
-    <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">${m.clearAll}</button>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button type="button" class="sticky-btn" data-action="cancel-clear" hidden>${m.cancel}</button>
+      <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">${m.clearAll}</button>
+      <button type="button" class="sticky-close-btn" data-action="close-drawer" aria-label="${m.close}">×</button>
+    </div>
   `;
-  header.querySelector('[data-action="clear-all"]')?.addEventListener('click', onClearAll);
+  header.querySelector('[data-action="close-drawer"]')?.addEventListener('click', onCloseDrawer);
+  const clearBtn = header.querySelector<HTMLButtonElement>('[data-action="clear-all"]');
+  const cancelClearBtn = header.querySelector<HTMLButtonElement>('[data-action="cancel-clear"]');
+  if (clearBtn) {
+    let armed = false;
+    let resetTimer: number | null = null;
+    const resetConfirm = () => {
+      armed = false;
+      clearBtn.classList.remove('is-confirming');
+      clearBtn.textContent = m.clearAll;
+      if (cancelClearBtn) cancelClearBtn.hidden = true;
+      if (resetTimer !== null) {
+        window.clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+    };
+    cancelClearBtn?.addEventListener('click', resetConfirm);
+    clearBtn.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        clearBtn.classList.add('is-confirming');
+        clearBtn.textContent = `${m.clearAll}?`;
+        if (cancelClearBtn) cancelClearBtn.hidden = false;
+        resetTimer = window.setTimeout(resetConfirm, 5000);
+        return;
+      }
+      resetConfirm();
+      onClearAll();
+    });
+  }
   notesDrawerEl.appendChild(header);
 
   const list = document.createElement('div');

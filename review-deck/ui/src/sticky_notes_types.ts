@@ -66,7 +66,9 @@ export interface StickyNotesDeps {
   onSeekTo: (ptsNs: number) => void;
   onNotesChange?: (notes: ReviewStickyNote[]) => void;
   onHoverNote?: (note: ReviewStickyNote | null) => void;
+  onEditingNoteChange?: (noteId: string | null) => void;
   onEditTimelineTarget?: (target: TimelineNoteTarget | undefined) => void;
+  onDismissExternalPopovers?: () => boolean;
   onPopoverClose?: () => void;
   onApplyNotes: (notes: ReviewStickyNote[], draftPath: string) => Promise<{ sent: boolean; message: string }>;
 }

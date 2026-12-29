@@ -160,6 +160,10 @@ export class ExportPopoverController {
     }
   }
 
+  public get isOpen(): boolean {
+    return this.open;
+  }
+
   public close(): void {
     if (!this.open) return;
     this.open = false;
@@ -327,7 +331,10 @@ export class ExportPopoverController {
 
     this.deps.popoverEl.innerHTML = `
       <div class="pop-header">
-        <span class="pop-title">${m.exportTitle}</span>
+        <div class="pop-header-row">
+          <span class="pop-title">${m.exportTitle}</span>
+          <button type="button" class="sticky-close-btn" data-action="close" aria-label="${m.close}">×</button>
+        </div>
       </div>
       <div class="pop-section">
         <span class="pop-label">${m.exportPresetsLabel}</span>
@@ -413,6 +420,10 @@ export class ExportPopoverController {
         }
       </div>
     `;
+
+    this.deps.popoverEl.querySelector('[data-action="close"]')?.addEventListener('click', () => {
+      this.close();
+    });
 
     this.deps.popoverEl.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -15,7 +15,8 @@
 }
 
 .tl-note-dot:hover,
-.tl-note-dot.is-note-hovered {
+.tl-note-dot.is-note-hovered,
+.tl-note-dot.is-note-editing {
   transform: translateX(-50%) scale(1.45);
   background: #fde047;
   box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45);
@@ -45,7 +46,8 @@
 }
 
 .tl-note-pin:hover,
-.tl-note-pin.is-note-hovered {
+.tl-note-pin.is-note-hovered,
+.tl-note-pin.is-note-editing {
   transform: translate(-50%, -50%) scale(1.24);
   background: #fde047;
   box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.55), 0 3px 10px rgba(0, 0, 0, 0.55);
@@ -53,9 +55,9 @@
 }
 
 .tl-clip.is-note-hovered {
-  border-color: #fbbf24;
-  box-shadow: 0 0 0 2px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.6);
-  filter: brightness(1.12);
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px #f59e0b, 0 0 14px rgba(251, 191, 36, 0.75);
+  filter: brightness(1.14);
   z-index: 6;
 }
 
@@ -87,22 +89,13 @@
 }
 
 .tl-fx-chip:hover,
-.tl-fx-chip.is-selected {
-  background: rgba(168, 85, 247, 0.98);
-  box-shadow: 0 0 0 1.5px #f5d0fe;
-  transform: scale(1.05);
-}
-
-.tl-fx-chip.is-selected {
-  box-shadow: 0 0 0 2px #f5d0fe, 0 0 10px rgba(192, 132, 252, 0.7);
-}
-
+.tl-fx-chip.is-selected,
 .tl-fx-chip.is-note-hovered {
   background: #f59e0b;
   border-color: #fef08a;
   color: #18181b;
-  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.7), 0 0 10px rgba(245, 158, 11, 0.7);
-  transform: scale(1.1);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.75), 0 0 12px rgba(245, 158, 11, 0.75);
+  transform: scale(1.08);
 }
 
 .tl-fx-chip.is-bypass {
@@ -125,16 +118,11 @@
 }
 
 .tl-transition:hover,
-.tl-transition.is-selected {
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.28);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65);
-  z-index: 6;
-}
-
+.tl-transition.is-selected,
 .tl-transition.is-note-hovered {
-  background: #fbbf24;
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.42);
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.75);
+  background: #fde047;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.38);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.75), 0 0 10px rgba(245, 158, 11, 0.65);
   z-index: 8;
 }
 

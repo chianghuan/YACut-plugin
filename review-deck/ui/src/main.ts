@@ -7,6 +7,7 @@ import './styles/overlays.css';
 import './styles/popovers.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
+import { CanvasToolsController } from './canvas_tools';
 import { PreviewControls } from './controls';
 import { ExportPopoverController } from './export_popover';
 import { HostBridge } from './host_bridge';
@@ -76,6 +77,7 @@ function bootstrap(): void {
       });
       controls.applyState(state);
       previewSettings.applyState(state);
+      canvasTools.applyState(state);
       exportPopover.setLoaded(state.loaded);
       timelinePanel.setLoaded(state.loaded);
       stickyNotes.syncTimeline();
@@ -211,8 +213,27 @@ function bootstrap(): void {
     onHoverNote: (note) => {
       timelinePanel.highlightNote(note);
     },
+    onEditingNoteChange: (noteId) => {
+      timelinePanel.setEditingNote(noteId);
+    },
     onEditTimelineTarget: (target) => {
       timelinePanel.selectTarget(target);
+    },
+    onDismissExternalPopovers: () => {
+      let dismissed = false;
+      if (previewSettings.isOpen) {
+        previewSettings.close();
+        dismissed = true;
+      }
+      if (canvasTools.isOpen) {
+        canvasTools.close();
+        dismissed = true;
+      }
+      if (exportPopover.isOpen) {
+        exportPopover.close();
+        dismissed = true;
+      }
+      return dismissed;
     },
     onPopoverClose: () => {
       timelinePanel.clearSelection();
@@ -265,6 +286,7 @@ function bootstrap(): void {
     clock: playheadClock,
     footerEl: document.getElementById('controls-footer')!,
     toggleBtn: document.getElementById('timeline-toggle-btn') as HTMLButtonElement,
+    resizeHandleEl: document.getElementById('tl-resize-handle'),
     labelsEl: document.getElementById('tl-labels')!,
     scrollEl: document.getElementById('tl-scroll')!,
     contentEl: document.getElementById('tl-content')!,
@@ -288,16 +310,37 @@ function bootstrap(): void {
   const previewSettings = new PreviewSettingsController({
     btnEl: document.getElementById('preview-settings-btn') as HTMLButtonElement,
     popoverEl: document.getElementById('preview-settings-popover')!,
-    onBeforeOpen: () => exportPopover.close(),
+    onBeforeOpen: () => {
+      exportPopover.close();
+      canvasTools.close();
+      stickyNotes.closeDrawer();
+    },
     onApply: ({ maxEdge, fps }) => {
       wsClient.send({ type: 'set_preview_settings', max_edge: maxEdge, fps });
+    },
+  });
+
+  const canvasTools = new CanvasToolsController({
+    groupEl: document.getElementById('canvas-tools-group')!,
+    ratioBtnEl: document.getElementById('canvas-ratio-btn') as HTMLButtonElement,
+    bgBtnEl: document.getElementById('canvas-bg-btn') as HTMLButtonElement,
+    coverBtnEl: document.getElementById('canvas-cover-btn') as HTMLButtonElement,
+    popoverEl: document.getElementById('canvas-tools-popover')!,
+    onBeforeOpen: () => {
+      previewSettings.close();
+      exportPopover.close();
+      stickyNotes.closeDrawer();
     },
   });
 
   const exportPopover = new ExportPopoverController({
     btnEl: document.getElementById('export-btn') as HTMLButtonElement,
     popoverEl: document.getElementById('export-popover')!,
-    onBeforeOpen: () => previewSettings.close(),
+    onBeforeOpen: () => {
+      previewSettings.close();
+      canvasTools.close();
+      stickyNotes.closeDrawer();
+    },
     onBrowseSavePath: (opts) => {
       wsClient.send({ type: 'browse_save_path', ...opts });
     },
@@ -338,6 +381,7 @@ function bootstrap(): void {
 
     controls.refreshLocale();
     previewSettings.refreshLocale();
+    canvasTools.refreshLocale();
     exportPopover.refreshLocale();
     stickyNotes.refreshLocale();
     agentStatus.refreshLocale();

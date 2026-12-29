@@ -172,12 +172,28 @@ body {
   background: var(--success);
 }
 
+.conn-status[data-state='connected'] .conn-label {
+  display: none;
+}
+
 .conn-status[data-state='connecting'] .conn-dot {
   background: var(--warning);
 }
 
 .conn-status[data-state='disconnected'] .conn-dot {
   background: var(--danger-text);
+}
+
+.conn-status[data-state='disconnected'] .conn-label {
+  color: var(--danger-text);
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-primary);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .lang-select {
@@ -211,6 +227,11 @@ body {
 [dir='rtl'] .topbar-popover {
   right: auto;
   left: 0;
+}
+
+[dir='rtl'] .notes-drawer {
+  right: auto;
+  left: 12px;
 }
 
 .load-form {

@@ -18,6 +18,7 @@ export interface TimelinePanelDeps {
   clock: TimelinePlayheadClock;
   footerEl: HTMLElement;
   toggleBtn: HTMLButtonElement;
+  resizeHandleEl?: HTMLElement | null;
   labelsEl: HTMLElement;
   scrollEl: HTMLElement;
   contentEl: HTMLElement;
@@ -35,6 +36,9 @@ export interface TimelinePanelDeps {
 }
 
 const MAX_PX_PER_SEC = 2000; // Up to 20px per 10ms minor tick (50ms major tick = 100px)
+const TL_HEIGHT_STORAGE_KEY = 'yacut_review_deck_tl_height';
+const DEFAULT_TL_HEIGHT_PX = 200;
+const MIN_TL_HEIGHT_PX = 96;
 
 export class TimelinePanelController {
   private readonly deps: TimelinePanelDeps;
@@ -58,6 +62,8 @@ export class TimelinePanelController {
   private downTarget: TimelineNoteTarget | null = null;
   private downElement: HTMLElement | null = null;
   private selectedEl: HTMLElement | null = null;
+  private editingNoteId: string | null = null;
+  private panelHeightPx = DEFAULT_TL_HEIGHT_PX;
   private scrubRafId: number | null = null;
   private pendingScrubNs: number | null = null;
 
@@ -66,7 +72,9 @@ export class TimelinePanelController {
     this.clock = deps.clock;
     this.clock.onPtsChange(() => this.updatePlayheadPosition());
     this.thumbs = new TimelineThumbnailStripRenderer(deps.getOriginAndToken);
+    this.restorePanelHeight();
     this.bindEvents();
+    this.bindResizeHandle();
     this.resizeObserver = new ResizeObserver(() => {
       if (!this.expanded || !this.timeline) return;
       if (this.fitMode) {
@@ -138,6 +146,25 @@ export class TimelinePanelController {
     }
   }
 
+  public setEditingNote(noteId: string | null): void {
+    this.editingNoteId = noteId;
+    this.syncEditingNoteHighlight();
+  }
+
+  private syncEditingNoteHighlight(): void {
+    this.deps.contentEl
+      .querySelectorAll('.is-note-editing')
+      .forEach((el) => el.classList.remove('is-note-editing'));
+    if (!this.editingNoteId) return;
+    const escapedId = CSS.escape(this.editingNoteId);
+    this.deps.rulerEl
+      .querySelector(`.tl-note-dot[data-note-id="${escapedId}"]`)
+      ?.classList.add('is-note-editing');
+    this.deps.tracksEl
+      .querySelector(`.tl-note-pin[data-note-id="${escapedId}"]`)
+      ?.classList.add('is-note-editing');
+  }
+
   public highlightNote(note: ReviewStickyNote | null): void {
     this.deps.contentEl
       .querySelectorAll('.is-note-hovered')
@@ -193,6 +220,90 @@ export class TimelinePanelController {
     } else {
       this.deps.onSeekTo(note.ptsNs);
     }
+  }
+
+  private clampPanelHeight(raw: number): number {
+    const maxH = Math.max(160, Math.min(480, Math.floor(window.innerHeight * 0.55)));
+    return Math.round(Math.max(MIN_TL_HEIGHT_PX, Math.min(maxH, raw)));
+  }
+
+  private applyPanelHeight(px: number, persist: boolean): void {
+    this.panelHeightPx = this.clampPanelHeight(px);
+    this.deps.footerEl.style.setProperty('--tl-max-h', `${this.panelHeightPx}px`);
+    if (persist) {
+      try {
+        window.localStorage.setItem(TL_HEIGHT_STORAGE_KEY, String(this.panelHeightPx));
+      } catch {
+        // Ignore storage errors in sandboxed iframes.
+      }
+    }
+  }
+
+  private restorePanelHeight(): void {
+    try {
+      const saved = Number(window.localStorage.getItem(TL_HEIGHT_STORAGE_KEY));
+      if (Number.isFinite(saved) && saved >= MIN_TL_HEIGHT_PX) {
+        this.applyPanelHeight(saved, false);
+        return;
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+    this.applyPanelHeight(DEFAULT_TL_HEIGHT_PX, false);
+  }
+
+  private bindResizeHandle(): void {
+    const handle = this.deps.resizeHandleEl;
+    if (!handle) return;
+
+    let resizing = false;
+    let pointerId: number | null = null;
+    let startY = 0;
+    let startHeight = DEFAULT_TL_HEIGHT_PX;
+
+    handle.addEventListener('dblclick', (ev) => {
+      ev.preventDefault();
+      this.applyPanelHeight(DEFAULT_TL_HEIGHT_PX, true);
+    });
+
+    handle.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (ev.button !== 0 || !this.expanded) return;
+      ev.preventDefault();
+      resizing = true;
+      pointerId = ev.pointerId;
+      startY = ev.clientY;
+      startHeight = this.panelHeightPx;
+      this.deps.footerEl.classList.add('is-resizing');
+      try {
+        handle.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore.
+      }
+    });
+
+    handle.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (!resizing || ev.pointerId !== pointerId) return;
+      const deltaY = startY - ev.clientY;
+      this.applyPanelHeight(startHeight + deltaY, false);
+    });
+
+    const endResize = (ev: PointerEvent) => {
+      if (!resizing || ev.pointerId !== pointerId) return;
+      resizing = false;
+      pointerId = null;
+      this.deps.footerEl.classList.remove('is-resizing');
+      try {
+        if (handle.hasPointerCapture(ev.pointerId)) {
+          handle.releasePointerCapture(ev.pointerId);
+        }
+      } catch {
+        // Ignore.
+      }
+      this.applyPanelHeight(this.panelHeightPx, true);
+    };
+
+    handle.addEventListener('pointerup', endResize);
+    handle.addEventListener('pointercancel', endResize);
   }
 
   private bindEvents(): void {
@@ -300,12 +411,12 @@ export class TimelinePanelController {
       } else {
         this.deps.onSeekTo(ptsNs);
         if (clickedTarget && this.deps.onSelectObjectForNote) {
+          this.deps.onSelectObjectForNote(clickedTarget, ptsNs);
           this.clearSelection();
           if (clickedEl) {
             clickedEl.classList.add('is-selected');
             this.selectedEl = clickedEl;
           }
-          this.deps.onSelectObjectForNote(clickedTarget, ptsNs);
         }
       }
     };
@@ -404,6 +515,7 @@ export class TimelinePanelController {
       onHoverNote: (note) => this.highlightNote(note),
       onClickNote: (note) => this.jumpAndEditNote(note),
     });
+    this.syncEditingNoteHighlight();
   }
 
   private renderNotePins(): void {
@@ -414,6 +526,7 @@ export class TimelinePanelController {
       onHoverNote: (note) => this.highlightNote(note),
       onClickNote: (note) => this.jumpAndEditNote(note),
     });
+    this.syncEditingNoteHighlight();
   }
 
   private scheduleThumbs(delayMs: number): void {

@@ -12,6 +12,8 @@ export interface StageDrawGestureDeps {
   isLoaded: () => boolean;
   getPlaybackPtsAndPlaying: () => { ptsNs: number; playing: boolean };
   toNormalized: (clientX: number, clientY: number) => NormPoint;
+  /** Return true if a floating panel/popover was dismissed and this pointerdown should NOT start drawing. */
+  onDismissOpenPanels?: () => boolean;
   onBeforeStart: (wasPlaying: boolean) => void;
   onActiveDrawChange: (draw: ActiveDrawState | null) => void;
   onCompletePin: (ptsNs: number, timecode: string, pt: NormPoint) => void;
@@ -57,6 +59,11 @@ export class StageDrawGestureController {
       const isRight = ev.button === 2;
       if ((!isLeft && !isRight) || isIgnoredStageTarget(ev.target)) return;
       if (!this.deps.isLoaded()) return;
+
+      if (this.deps.onDismissOpenPanels?.()) {
+        ev.preventDefault();
+        return;
+      }
 
       ev.preventDefault();
       const { ptsNs, playing } = this.deps.getPlaybackPtsAndPlaying();

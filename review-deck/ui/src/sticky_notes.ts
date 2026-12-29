@@ -53,6 +53,23 @@ export class StickyNotesController {
         return { ptsNs: ctx.ptsNs, playing: ctx.playing };
       },
       toNormalized: (cx, cy) => this.clientPointToNormalized(cx, cy),
+      onDismissOpenPanels: () => {
+        let dismissed = false;
+        if (this.popoverState) {
+          this.closePopover();
+          dismissed = true;
+        }
+        if (this.drawerOpen) {
+          this.drawerOpen = false;
+          this.setHoveredNote(null);
+          this.renderDrawer();
+          dismissed = true;
+        }
+        if (this.deps.onDismissExternalPopovers?.()) {
+          dismissed = true;
+        }
+        return dismissed;
+      },
       onBeforeStart: (wasPlaying) => {
         this.closePopover();
         if (wasPlaying) {
@@ -169,13 +186,35 @@ export class StickyNotesController {
     }, 4500);
   }
 
+  public closeDrawer(): void {
+    if (!this.drawerOpen) return;
+    this.drawerOpen = false;
+    this.setHoveredNote(null);
+    this.renderDrawer();
+  }
+
   private bindUiEvents(): void {
-    this.deps.notesToggleBtn.addEventListener('click', () => {
+    this.deps.notesToggleBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
       this.drawerOpen = !this.drawerOpen;
-      if (!this.drawerOpen) {
+      if (this.drawerOpen) {
+        this.deps.onDismissExternalPopovers?.();
+      } else {
         this.setHoveredNote(null);
       }
       this.renderDrawer();
+    });
+
+    document.addEventListener('pointerdown', (ev) => {
+      if (!this.drawerOpen) return;
+      const target = ev.target as Node | null;
+      if (
+        target &&
+        (this.deps.notesDrawerEl.contains(target) || this.deps.notesToggleBtn.contains(target))
+      ) {
+        return;
+      }
+      this.closeDrawer();
     });
 
     this.deps.applyNowBtn.addEventListener('click', () => {
@@ -326,7 +365,9 @@ export class StickyNotesController {
     this.positionPopover(pop, anchorX, anchorY);
     textarea.focus();
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    this.deps.onEditingNoteChange?.(state.mode === 'edit' ? (state.noteId ?? null) : null);
     this.renderSvg();
+    this.renderPins();
   }
 
   private positionPopover(pop: HTMLElement, normX: number, normY: number): void {
@@ -345,9 +386,11 @@ export class StickyNotesController {
     }
     this.popoverState = null;
     if (hadPopover) {
+      this.deps.onEditingNoteChange?.(null);
       this.deps.onPopoverClose?.();
     }
     this.renderSvg();
+    this.renderPins();
   }
 
   private notifyNotesChanged(): void {
@@ -379,6 +422,7 @@ export class StickyNotesController {
       layerEl: this.deps.layerEl,
       loaded: this.deps.getPlaybackContext().loaded,
       notes: this.notes,
+      editingNoteId: this.popoverState?.mode === 'edit' ? this.popoverState.noteId : undefined,
       toStagePx: this.normalizedToStagePx,
       onEditNote: (note) => this.openEditForNote(note),
     });
@@ -395,15 +439,20 @@ export class StickyNotesController {
   private renderButtons(): void {
     const m = msg();
     const count = this.notes.length;
-    this.deps.notesToggleBtn.hidden = count === 0;
-    this.deps.notesToggleBtn.textContent = m.notesCount(count);
+    const baseLabel = m.notesCount(count).replace(/\s*\(\d+\)\s*$/, '').trim() || m.notesCount(count);
+    this.deps.notesToggleBtn.hidden = false;
+    this.deps.notesToggleBtn.disabled = count === 0;
+    this.deps.notesToggleBtn.classList.toggle('has-notes', count > 0);
+    if (count > 0) {
+      this.deps.notesToggleBtn.innerHTML = `<span>${baseLabel}</span><span class="notes-badge-count">${count}</span>`;
+    } else {
+      this.deps.notesToggleBtn.textContent = baseLabel;
+    }
     this.deps.applyNowBtn.disabled = count === 0 || this.sending;
     this.deps.applyNowBtn.title = m.applyNowTitle;
     this.deps.applyNowBtn.textContent = this.sending
       ? m.applyNowSending
-      : count > 0
-        ? `${m.applyNow} (${count})`
-        : m.applyNow;
+      : `✨ ${m.applyNow}`;
   }
 
   private renderDrawer(): void {
@@ -411,6 +460,7 @@ export class StickyNotesController {
       notesDrawerEl: this.deps.notesDrawerEl,
       drawerOpen: this.drawerOpen,
       notes: this.notes,
+      onCloseDrawer: () => this.closeDrawer(),
       onClearAll: () => {
         this.notes = [];
         this.drawerOpen = false;

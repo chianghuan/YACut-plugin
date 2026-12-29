@@ -64,6 +64,10 @@ export class PreviewSettingsController {
     }
   }
 
+  public get isOpen(): boolean {
+    return this.open;
+  }
+
   public close(): void {
     if (!this.open) return;
     this.open = false;
@@ -135,7 +139,10 @@ export class PreviewSettingsController {
 
     this.deps.popoverEl.innerHTML = `
       <div class="pop-header">
-        <span class="pop-title">${m.previewSettingsHeader}</span>
+        <div class="pop-header-row">
+          <span class="pop-title">${m.previewSettingsHeader}</span>
+          <button type="button" class="sticky-close-btn" data-action="close" aria-label="${m.close}">×</button>
+        </div>
         <span class="pop-hint">${m.previewSettingsHint}</span>
       </div>
       <div class="pop-section">
@@ -147,6 +154,10 @@ export class PreviewSettingsController {
         <div class="pill-grid">${fpsBtns}</div>
       </div>
     `;
+
+    this.deps.popoverEl.querySelector('[data-action="close"]')?.addEventListener('click', () => {
+      this.close();
+    });
 
     this.deps.popoverEl.querySelectorAll<HTMLButtonElement>('[data-max-edge]').forEach((btn) => {
       btn.addEventListener('click', () => {

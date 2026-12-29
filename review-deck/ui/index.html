@@ -11,21 +11,20 @@
         <div class="topbar-left">
           <span class="brand">YACut Review Deck</span>
           <span id="draft-badge" class="draft-badge" title="No draft loaded">No draft</span>
+          <span id="conn-status" class="conn-status" data-state="connecting" title="Connecting to preview server">
+            <span class="conn-dot"></span>
+            <span id="conn-label" class="conn-label">Connecting</span>
+          </span>
         </div>
         <div class="topbar-right">
-          <div class="topbar-popover-anchor">
-            <button id="preview-settings-btn" class="meta-badge preview-settings-btn" type="button" hidden></button>
-            <div id="preview-settings-popover" class="topbar-popover preview-settings-popover" hidden></div>
-          </div>
+          <button id="notes-toggle-btn" class="notes-toggle-btn" type="button" disabled>意见</button>
+          <button id="apply-now-btn" class="apply-now-btn" type="button" disabled>✨ 马上修改</button>
+          <span class="topbar-divider" aria-hidden="true"></span>
           <div class="topbar-popover-anchor">
             <button id="export-btn" class="export-btn" type="button" disabled>Export</button>
             <div id="export-popover" class="topbar-popover export-popover" hidden></div>
           </div>
           <select id="lang-select" class="lang-select" aria-label="Language" title="Switch Language"></select>
-          <span id="conn-status" class="conn-status" data-state="connecting" title="Connecting to preview server">
-            <span class="conn-dot"></span>
-            <span id="conn-label">Connecting</span>
-          </span>
         </div>
       </header>
 
@@ -92,6 +91,7 @@
         </div>
 
         <section id="timeline-panel" class="timeline-panel" aria-label="Multi-track timeline">
+          <div id="tl-resize-handle" class="tl-resize-handle" title="拖拽调节时间轴高度（双击恢复默认）"></div>
           <div class="timeline-body">
             <div id="tl-labels" class="tl-labels"></div>
             <div id="tl-scroll" class="tl-scroll">
@@ -123,9 +123,22 @@
             <div id="timecode" class="timecode">00:00:00.000 / 00:00:00.000</div>
           </div>
 
+          <div class="transport-center">
+            <div class="bottom-popover-anchor">
+              <button id="preview-settings-btn" class="meta-badge preview-settings-btn" type="button" hidden></button>
+              <div id="preview-settings-popover" class="topbar-popover bottom-popover preview-settings-popover" hidden></div>
+            </div>
+            <div id="canvas-tools-group" class="canvas-tools-group bottom-popover-anchor" hidden>
+              <button id="canvas-ratio-btn" class="canvas-tool-btn" type="button" data-tool="ratio">16:9 ▾</button>
+              <span class="canvas-tool-sep" aria-hidden="true"></span>
+              <button id="canvas-bg-btn" class="canvas-tool-btn" type="button" data-tool="bg">背景</button>
+              <span class="canvas-tool-sep" aria-hidden="true"></span>
+              <button id="canvas-cover-btn" class="canvas-tool-btn" type="button" data-tool="cover">封面</button>
+              <div id="canvas-tools-popover" class="topbar-popover bottom-popover canvas-tools-popover" hidden></div>
+            </div>
+          </div>
+
           <div class="transport-right">
-            <button id="notes-toggle-btn" class="notes-toggle-btn" type="button" hidden>意见 (0)</button>
-            <button id="apply-now-btn" class="apply-now-btn" type="button" disabled title="将所有已记录的便利贴意见发回给 AGY 重新剪辑">马上修改</button>
             <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute" title="Mute / Unmute (M)" disabled>
               <svg id="icon-vol-on" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path d="M2.5 6.2H5.2L8.8 3.2V12.8L5.2 9.8H2.5V6.2Z" fill="currentColor" />
