@@ -130,7 +130,11 @@ export class StickyNotesController {
     this.openEditForNote(latest);
   }
 
-  public openTimelineNoteComposer(target: TimelineNoteTarget, ptsNs: number): void {
+  public openTimelineNoteComposer(
+    target: TimelineNoteTarget,
+    ptsNs: number,
+    anchorClientX?: number,
+  ): void {
     const ctx = this.deps.getPlaybackContext();
     if (!ctx.loaded) return;
     if (ctx.playing) {
@@ -142,8 +146,9 @@ export class StickyNotesController {
       ptsNs,
       timecode: formatTimecode(ptsNs),
       normX: 0.5,
-      normY: 0.82,
+      normY: 0.92,
       target,
+      anchorClientX,
       initialText: '',
     });
   }
@@ -152,9 +157,7 @@ export class StickyNotesController {
     this.renderSvg();
     this.renderPins();
     if (this.popoverEl && this.popoverState) {
-      const anchorX = this.popoverState.rect ? this.popoverState.rect.x2 : this.popoverState.normX;
-      const anchorY = this.popoverState.rect ? this.popoverState.rect.y1 : this.popoverState.normY;
-      this.positionPopover(this.popoverEl, anchorX, anchorY);
+      this.positionCurrentPopover(this.popoverEl, this.popoverState);
     }
   }
 
@@ -163,11 +166,26 @@ export class StickyNotesController {
   }
 
   public syncNotesFromServer(rawNotes: unknown[]): void {
-    this.notes = parseServerNotes(rawNotes, () => `note-${this.nextId++}`);
+    this.notes = parseServerNotes(rawNotes, () => this.allocUniqueNoteId());
+    for (const n of this.notes) {
+      const m = /^note-(\d+)$/.exec(n.id);
+      if (m) {
+        this.nextId = Math.max(this.nextId, Number(m[1]) + 1);
+      }
+    }
     if (this.notes.length === 0) {
       this.drawerOpen = false;
     }
     this.renderAll();
+  }
+
+  private allocUniqueNoteId(): string {
+    const existing = new Set(this.notes.map((n) => n.id));
+    let candidate = `note-${this.nextId++}`;
+    while (existing.has(candidate)) {
+      candidate = `note-${this.nextId++}`;
+    }
+    return candidate;
   }
 
   public refreshLocale(): void {
@@ -244,6 +262,8 @@ export class StickyNotesController {
     }
     this.deps.onSeekTo(note.ptsNs);
     this.deps.onEditTimelineTarget?.(note.target);
+    const anchorClientX =
+      note.shape === 'timeline' ? this.resolveTimelineClientX(note) : undefined;
     this.openPopover({
       mode: 'edit',
       noteId: note.id,
@@ -255,8 +275,23 @@ export class StickyNotesController {
       rect: note.rect,
       contour: note.contour,
       target: note.target,
+      anchorClientX,
       initialText: note.text,
     });
+  }
+
+  private resolveTimelineClientX(note: ReviewStickyNote): number | undefined {
+    const fromTimeline = this.deps.getTimelineNoteAnchorClientX?.(note);
+    if (typeof fromTimeline === 'number' && Number.isFinite(fromTimeline)) {
+      return fromTimeline;
+    }
+    const durationNs = this.deps.getPlaybackContext().durationNs;
+    const markersRect = this.deps.scrubberMarkersEl.getBoundingClientRect();
+    if (durationNs > 0 && markersRect.width > 10) {
+      const ratio = Math.min(1, Math.max(0, note.ptsNs / durationNs));
+      return markersRect.left + ratio * markersRect.width;
+    }
+    return undefined;
   }
 
   private setHoveredNote(note: ReviewStickyNote | null): void {
@@ -331,7 +366,7 @@ export class StickyNotesController {
           }
         } else {
           this.notes.push({
-            id: `note-${this.nextId++}`,
+            id: this.allocUniqueNoteId(),
             shape: state.shape,
             ptsNs: state.ptsNs,
             timecode: state.timecode,
@@ -360,9 +395,7 @@ export class StickyNotesController {
 
     this.deps.layerEl.appendChild(pop);
     this.popoverEl = pop;
-    const anchorX = state.rect ? state.rect.x2 : state.normX;
-    const anchorY = state.rect ? state.rect.y1 : state.normY;
-    this.positionPopover(pop, anchorX, anchorY);
+    this.positionCurrentPopover(pop, state);
     textarea.focus();
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     this.deps.onEditingNoteChange?.(state.mode === 'edit' ? (state.noteId ?? null) : null);
@@ -370,12 +403,26 @@ export class StickyNotesController {
     this.renderPins();
   }
 
-  private positionPopover(pop: HTMLElement, normX: number, normY: number): void {
-    positionStickyPopover(
-      pop,
-      this.deps.stageEl.getBoundingClientRect(),
-      this.normalizedToStagePx(normX, normY),
-    );
+  private positionCurrentPopover(pop: HTMLElement, state: DraftPopoverState): void {
+    const stageRect = this.deps.stageEl.getBoundingClientRect();
+    if (state.shape === 'timeline') {
+      let clientX = state.anchorClientX;
+      if (state.mode === 'edit' && state.noteId) {
+        const note = this.notes.find((n) => n.id === state.noteId);
+        if (note) {
+          clientX = this.resolveTimelineClientX(note) ?? clientX;
+        }
+      }
+      const x =
+        typeof clientX === 'number' && Number.isFinite(clientX)
+          ? clientX - stageRect.left
+          : stageRect.width * 0.5;
+      positionStickyPopover(pop, stageRect, { x, y: stageRect.height }, { centerAbove: true });
+      return;
+    }
+    const anchorX = state.rect ? state.rect.x2 : state.normX;
+    const anchorY = state.rect ? state.rect.y1 : state.normY;
+    positionStickyPopover(pop, stageRect, this.normalizedToStagePx(anchorX, anchorY));
   }
 
   private closePopover(): void {
@@ -450,9 +497,13 @@ export class StickyNotesController {
     }
     this.deps.applyNowBtn.disabled = count === 0 || this.sending;
     this.deps.applyNowBtn.title = m.applyNowTitle;
-    this.deps.applyNowBtn.textContent = this.sending
-      ? m.applyNowSending
-      : `✨ ${m.applyNow}`;
+    const sparkIcon =
+      '<svg class="btn-icon" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">' +
+      '<path d="M8 1.5l1.45 3.95L13.5 6.9l-4.05 1.45L8 12.3l-1.45-3.95L2.5 6.9l4.05-1.45L8 1.5z"/>' +
+      '<path d="M12.6 10.6l.65 1.75 1.75.65-1.75.65-.65 1.75-.65-1.75-1.75-.65 1.75-.65.65-1.75z" opacity="0.85"/>' +
+      '</svg>';
+    const label = this.sending ? m.applyNowSending : m.applyNow;
+    this.deps.applyNowBtn.innerHTML = `${sparkIcon}<span>${label}</span>`;
   }
 
   private renderDrawer(): void {

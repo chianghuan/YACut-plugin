@@ -81,7 +81,7 @@ export function renderStickySvg(params: {
   const editingNoteId = popoverState?.mode === 'edit' ? popoverState.noteId : undefined;
   notes.forEach((note) => {
     const openEdit = () => onEditNote(note);
-    const hl = editingNoteId === note.id ? ' is-highlighted' : '';
+    const hl = editingNoteId && editingNoteId === note.id ? ' is-highlighted' : '';
     if (note.shape === 'rect' && note.rect) {
       addRectEl(note.rect, `sticky-shape sticky-shape-hit${hl}`, openEdit, note.id);
     } else if (note.shape === 'lasso' && note.contour && note.contour.length >= 3) {
@@ -130,7 +130,7 @@ export function renderStickyPins(params: {
     if (note.shape === 'timeline') return;
     const pin = document.createElement('button');
     pin.type = 'button';
-    const hl = editingNoteId === note.id ? ' is-highlighted' : '';
+    const hl = editingNoteId && editingNoteId === note.id ? ' is-highlighted' : '';
     pin.className = `sticky-pin sticky-pin-${note.shape}${hl}`;
     pin.dataset.noteId = note.id;
     pin.textContent = String(idx + 1);
@@ -357,22 +357,32 @@ export function positionStickyPopover(
   pop: HTMLElement,
   stageRect: DOMRect,
   anchorPx: { x: number; y: number },
+  opts?: { centerAbove?: boolean },
 ): void {
   const popW = pop.offsetWidth || 276;
   const popH = pop.offsetHeight || 156;
   const pad = 10;
 
-  let left = anchorPx.x + 14;
-  if (left + popW + pad > stageRect.width) {
-    left = anchorPx.x - popW - 14;
-  }
-  left = Math.max(pad, Math.min(stageRect.width - popW - pad, left));
+  let left: number;
+  let top: number;
 
-  let top = anchorPx.y - 16;
-  if (top + popH + pad > stageRect.height) {
-    top = stageRect.height - popH - pad;
+  if (opts?.centerAbove) {
+    left = anchorPx.x - popW * 0.5;
+    left = Math.max(pad, Math.min(stageRect.width - popW - pad, left));
+    top = Math.max(pad, Math.min(stageRect.height - popH - pad, anchorPx.y - popH - 8));
+  } else {
+    left = anchorPx.x + 14;
+    if (left + popW + pad > stageRect.width) {
+      left = anchorPx.x - popW - 14;
+    }
+    left = Math.max(pad, Math.min(stageRect.width - popW - pad, left));
+
+    top = anchorPx.y - 16;
+    if (top + popH + pad > stageRect.height) {
+      top = stageRect.height - popH - pad;
+    }
+    top = Math.max(pad, top);
   }
-  top = Math.max(pad, top);
 
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;

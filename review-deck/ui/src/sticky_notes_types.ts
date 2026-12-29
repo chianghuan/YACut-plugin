@@ -68,6 +68,7 @@ export interface StickyNotesDeps {
   onHoverNote?: (note: ReviewStickyNote | null) => void;
   onEditingNoteChange?: (noteId: string | null) => void;
   onEditTimelineTarget?: (target: TimelineNoteTarget | undefined) => void;
+  getTimelineNoteAnchorClientX?: (note: ReviewStickyNote) => number | null;
   onDismissExternalPopovers?: () => boolean;
   onPopoverClose?: () => void;
   onApplyNotes: (notes: ReviewStickyNote[], draftPath: string) => Promise<{ sent: boolean; message: string }>;
@@ -84,6 +85,8 @@ export interface DraftPopoverState {
   rect?: NormRect;
   contour?: NormPoint[];
   target?: TimelineNoteTarget;
+  /** Optional viewport X anchor for timeline notes so the popover opens above the target module/pin. */
+  anchorClientX?: number;
   initialText: string;
 }
 
@@ -126,12 +129,18 @@ export function parseServerNotes(
   allocId: () => string,
 ): ReviewStickyNote[] {
   const parsed: ReviewStickyNote[] = [];
+  const seenIds = new Set<string>();
   for (const item of rawNotes) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Partial<ReviewStickyNote>;
     if (typeof obj.text !== 'string' || !obj.text.trim()) continue;
+    let id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : '';
+    while (!id || seenIds.has(id)) {
+      id = allocId();
+    }
+    seenIds.add(id);
     parsed.push({
-      id: typeof obj.id === 'string' && obj.id ? obj.id : allocId(),
+      id,
       shape:
         obj.shape === 'rect' || obj.shape === 'lasso' || obj.shape === 'timeline'
           ? obj.shape

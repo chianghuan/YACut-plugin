@@ -287,28 +287,48 @@
 .apply-now-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   height: 26px;
-  padding: 0 11px;
+  padding: 0 10px;
   border-radius: 6px;
-  border: none;
-  background: #10b981;
-  color: #ffffff;
+  border: 1px solid rgba(16, 185, 129, 0.52);
+  background: rgba(16, 185, 129, 0.13);
+  color: #34d399;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: filter 120ms ease, opacity 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .apply-now-btn {
+    border-color: rgba(5, 150, 105, 0.45);
+    background: rgba(16, 185, 129, 0.1);
+    color: #047857;
+  }
+}
+
+:root[data-theme='light'] .apply-now-btn {
+  border-color: rgba(5, 150, 105, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+
+.apply-now-btn .btn-icon {
+  flex-shrink: 0;
 }
 
 .apply-now-btn:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
 }
 
 .apply-now-btn:disabled {
-  opacity: 0.38;
+  opacity: 0.4;
   cursor: default;
 }
 

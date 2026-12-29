@@ -33,11 +33,11 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: 27px;
   padding: 0 13px;
   border-radius: 6px;
-  border: none;
-  background: var(--accent);
+  border: 1px solid rgba(37, 99, 235, 0.9);
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
   color: #ffffff;
   font-family: inherit;
   font-size: 12px;
@@ -45,21 +45,27 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: filter 120ms ease, opacity 120ms ease;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: filter 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.export-btn .btn-icon {
+  flex-shrink: 0;
 }
 
 .export-btn:hover:not(:disabled) {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .export-btn:disabled {
   opacity: 0.38;
   cursor: default;
+  box-shadow: none;
 }
 
 .export-btn.is-running {
-  background: var(--accent);
-  filter: brightness(0.92);
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
   color: #ffffff;
 }
 

@@ -231,12 +231,16 @@ export class ExportPopoverController {
     const isRunning = this.status.state === 'running';
     this.deps.btnEl.disabled = !this.loaded;
     this.deps.btnEl.classList.toggle('is-running', isRunning);
-    if (isRunning) {
-      const pct = Math.min(100, Math.max(0, Math.round((this.status.progress || 0) * 100)));
-      this.deps.btnEl.textContent = m.exportBtnProgress(pct);
-    } else {
-      this.deps.btnEl.textContent = m.exportBtn;
-    }
+    const exportIcon =
+      '<svg class="btn-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M8 10.5V2.5"/>' +
+      '<path d="M4.75 5.5L8 2.25L11.25 5.5"/>' +
+      '<path d="M2.5 10.5v2.25A1.25 1.25 0 0 0 3.75 14h8.5a1.25 1.25 0 0 0 1.25-1.25V10.5"/>' +
+      '</svg>';
+    const label = isRunning
+      ? m.exportBtnProgress(Math.min(100, Math.max(0, Math.round((this.status.progress || 0) * 100))))
+      : m.exportBtn;
+    this.deps.btnEl.innerHTML = `${exportIcon}<span>${escapeHtml(label)}</span>`;
   }
 
   private handleBrowsePath(): void {

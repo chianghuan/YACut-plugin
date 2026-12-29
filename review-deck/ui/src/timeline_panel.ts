@@ -34,7 +34,11 @@ export interface TimelinePanelDeps {
   onScrubTo: (ptsNs: number) => void;
   onScrubEnd: (ptsNs: number) => void;
   onSeekTo: (ptsNs: number) => void;
-  onSelectObjectForNote?: (target: TimelineNoteTarget, ptsNs: number) => void;
+  onSelectObjectForNote?: (
+    target: TimelineNoteTarget,
+    ptsNs: number,
+    anchorClientX?: number,
+  ) => void;
   onEditNote?: (note: ReviewStickyNote) => void;
 }
 
@@ -152,6 +156,40 @@ export class TimelinePanelController {
   public setEditingNote(noteId: string | null): void {
     this.editingNoteId = noteId;
     this.syncEditingNoteHighlight();
+  }
+
+  public getNoteAnchorClientX(note: ReviewStickyNote): number | null {
+    if (!this.expanded) return null;
+    const scrollRect = this.deps.scrollEl.getBoundingClientRect();
+    if (scrollRect.width <= 10) return null;
+
+    const clampToScroll = (x: number): number =>
+      Math.max(scrollRect.left + 12, Math.min(scrollRect.right - 12, x));
+
+    const pinEl = this.deps.tracksEl.querySelector<HTMLElement>(
+      `.tl-note-pin[data-note-id="${CSS.escape(note.id)}"]`,
+    );
+    if (pinEl) {
+      const r = pinEl.getBoundingClientRect();
+      if (r.width > 0) {
+        return clampToScroll(r.left + r.width * 0.5);
+      }
+    }
+
+    if (note.target) {
+      const targetEl = findTimelineTargetElement(this.deps.tracksEl, note.target);
+      if (targetEl) {
+        const r = targetEl.getBoundingClientRect();
+        if (r.width > 0) {
+          const visLeft = Math.max(scrollRect.left, r.left);
+          const visRight = Math.min(scrollRect.right, r.right);
+          return clampToScroll((visLeft + visRight) * 0.5);
+        }
+      }
+    }
+
+    const contentRect = this.deps.contentEl.getBoundingClientRect();
+    return clampToScroll(contentRect.left + msToX(note.ptsNs / 1_000_000, this.pxPerSec));
   }
 
   private syncEditingNoteHighlight(): void {
@@ -415,7 +453,20 @@ export class TimelinePanelController {
       } else {
         this.deps.onSeekTo(ptsNs);
         if (clickedTarget && this.deps.onSelectObjectForNote) {
-          this.deps.onSelectObjectForNote(clickedTarget, ptsNs);
+          let anchorClientX = ev.clientX;
+          if (clickedEl) {
+            const elRect = clickedEl.getBoundingClientRect();
+            const scrollRect = this.deps.scrollEl.getBoundingClientRect();
+            const visLeft = Math.max(scrollRect.left, elRect.left);
+            const visRight = Math.min(scrollRect.right, elRect.right);
+            if (visRight > visLeft) {
+              anchorClientX =
+                elRect.width <= 160
+                  ? (visLeft + visRight) * 0.5
+                  : Math.max(visLeft + 12, Math.min(visRight - 12, ev.clientX));
+            }
+          }
+          this.deps.onSelectObjectForNote(clickedTarget, ptsNs, anchorClientX);
           this.clearSelection();
           if (clickedEl) {
             clickedEl.classList.add('is-selected');

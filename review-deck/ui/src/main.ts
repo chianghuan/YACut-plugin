@@ -219,6 +219,7 @@ function bootstrap(): void {
     onEditTimelineTarget: (target) => {
       timelinePanel.selectTarget(target);
     },
+    getTimelineNoteAnchorClientX: (note) => timelinePanel.getNoteAnchorClientX(note),
     onDismissExternalPopovers: () => {
       let dismissed = false;
       if (previewSettings.isOpen) {
@@ -299,8 +300,8 @@ function bootstrap(): void {
     onScrubTo: (ptsNs) => wsClient.send({ type: 'scrub_to', pts_ns: ptsNs }),
     onScrubEnd: (ptsNs) => wsClient.send({ type: 'scrub_end', pts_ns: ptsNs }),
     onSeekTo: (ptsNs) => wsClient.send({ type: 'seek', pts_ns: ptsNs }),
-    onSelectObjectForNote: (target, ptsNs) => {
-      stickyNotes.openTimelineNoteComposer(target, ptsNs);
+    onSelectObjectForNote: (target, ptsNs, anchorClientX) => {
+      stickyNotes.openTimelineNoteComposer(target, ptsNs, anchorClientX);
     },
     onEditNote: (note) => {
       stickyNotes.openEditNote(note);
