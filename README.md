@@ -10,6 +10,7 @@
 
 **简体中文** · [English](./README.en.md)
 
+[![CI](https://github.com/chianghuan/YACut-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/chianghuan/YACut-plugin/actions/workflows/ci.yml)
 ![Status](https://img.shields.io/badge/status-pre--1.0%20WIP-orange)
 ![Format](https://img.shields.io/badge/format-agentskills.io%20%7C%20MCP%20App-blue)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue)
