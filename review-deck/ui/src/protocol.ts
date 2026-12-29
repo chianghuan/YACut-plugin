@@ -158,6 +158,7 @@ export type ClientCommand =
       quality?: string;
       format?: string;
       subtitle_mode?: string;
+      subtitle_sidecar?: string;
     }
   | { type: 'cancel_export' }
   | { type: 'browse_save_path'; default_path?: string; format?: string }

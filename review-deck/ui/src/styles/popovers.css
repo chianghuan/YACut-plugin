@@ -204,6 +204,7 @@
   width: min(440px, calc(100vw - 24px));
   max-height: calc(100vh - 54px);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .pop-header {
@@ -404,6 +405,8 @@
   border-radius: 7px;
   background: var(--bg-primary);
   border: 1px solid var(--border-secondary);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .export-advanced[hidden] {
@@ -412,18 +415,23 @@
 
 .export-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 7px;
+  min-width: 0;
 }
 
 .export-field {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
 .export-input,
 .export-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: 28px;
   padding: 0 8px;
   border-radius: 5px;
@@ -433,6 +441,8 @@
   font-family: inherit;
   font-size: 11.5px;
   outline: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .export-input:focus,

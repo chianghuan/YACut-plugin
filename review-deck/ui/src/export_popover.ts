@@ -11,6 +11,7 @@ export interface ExportStartPayload {
   quality?: string;
   format?: string;
   subtitle_mode?: string;
+  subtitle_sidecar?: string;
 }
 
 export interface ExportPopoverDeps {
@@ -101,6 +102,7 @@ export class ExportPopoverController {
   private quality = '';
   private format = '';
   private subtitleMode = '';
+  private subtitleSidecar = '';
   private status: ExportStatusMessage = { type: 'export_status', state: 'idle', progress: 0 };
   private capabilities: ExportCapabilitiesMessage | null = null;
   private completedClock = '';
@@ -321,9 +323,7 @@ export class ExportPopoverController {
       const cap = this.capabilities?.codecs?.[c.id];
       const unsupported = cap ? !cap.supported : false;
       const baseLabel = `${c.base} (${m[c.alphaKey]})`;
-      const label = unsupported
-        ? `${baseLabel} [${m.exportUnsupportedTag}${cap?.reason ? `: ${cap.reason}` : ''}]`
-        : baseLabel;
+      const label = unsupported ? `${baseLabel} [${m.exportUnsupportedTag}]` : baseLabel;
       return opt(c.id, this.codec, label, unsupported);
     }).join('');
 
@@ -413,6 +413,16 @@ export class ExportPopoverController {
               ${opt('none', this.subtitleMode, m.exportSubNone)}
             </select>
           </div>
+          <div class="export-field">
+            <label class="pop-label">${m.exportSidecarLabel}</label>
+            <select class="export-select" data-field="subtitle_sidecar" ${isRunning ? 'disabled' : ''}>
+              ${opt('', this.subtitleSidecar, m.exportFollowPreset)}
+              ${opt('none', this.subtitleSidecar, m.exportSidecarNone)}
+              ${opt('srt', this.subtitleSidecar, 'SRT (.srt)')}
+              ${opt('ass', this.subtitleSidecar, 'ASS (.ass)')}
+              ${opt('vtt', this.subtitleSidecar, 'WebVTT (.vtt)')}
+            </select>
+          </div>
         </div>
       </div>
       ${this.renderStatusBlock()}
@@ -470,6 +480,7 @@ export class ExportPopoverController {
       if (this.quality) payload.quality = this.quality;
       if (this.format) payload.format = this.format;
       if (this.subtitleMode) payload.subtitle_mode = this.subtitleMode;
+      if (this.subtitleSidecar) payload.subtitle_sidecar = this.subtitleSidecar;
       this.deps.onStartExport(payload);
     });
 
@@ -488,6 +499,7 @@ export class ExportPopoverController {
     else if (f === 'fps') this.fps = el.value;
     else if (f === 'quality') this.quality = el.value;
     else if (f === 'subtitle_mode') this.subtitleMode = el.value;
+    else if (f === 'subtitle_sidecar') this.subtitleSidecar = el.value;
     else if (f === 'codec') {
       this.codec = el.value;
       if (isChange) {

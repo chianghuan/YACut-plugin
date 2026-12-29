@@ -117,6 +117,8 @@ export interface MessageBundle {
   exportSubBurnIn: string;
   exportSubSoft: string;
   exportSubNone: string;
+  exportSidecarLabel: string;
+  exportSidecarNone: string;
   exportFollowPreset: string;
   exportQualityLow: string;
   exportQualityStandard: string;
