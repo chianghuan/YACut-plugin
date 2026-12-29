@@ -101,7 +101,7 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     codecAlphaMacOnly: '透明仅 macOS MOV',
     codecAlphaWebm: '支持透明 WebM',
     codecAlphaProres: '支持透明 4444 MOV',
-    srcFps: '源帧率',
+    srcFps: '时间轴帧率',
     nativeSize: '原尺寸',
   },
   'zh-TW': {
@@ -204,7 +204,7 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     codecAlphaMacOnly: '透明僅限 macOS MOV',
     codecAlphaWebm: '支援透明 WebM',
     codecAlphaProres: '支援透明 4444 MOV',
-    srcFps: '原始幀率',
+    srcFps: '時間軸幀率',
     nativeSize: '原尺寸',
   },
   ja: {
@@ -307,7 +307,7 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     codecAlphaMacOnly: '透過は macOS MOV のみ',
     codecAlphaWebm: '透過対応 WebM',
     codecAlphaProres: '透過対応 4444 MOV',
-    srcFps: '元FPS',
+    srcFps: 'タイムラインFPS',
     nativeSize: '元サイズ',
   },
   ko: {
@@ -410,7 +410,7 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     codecAlphaMacOnly: '투명 macOS MOV 전용',
     codecAlphaWebm: '투명 지원 WebM',
     codecAlphaProres: '투명 지원 4444 MOV',
-    srcFps: '원본 FPS',
+    srcFps: '타임라인 FPS',
     nativeSize: '원본 크기',
   },
 };

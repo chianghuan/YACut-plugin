@@ -17,8 +17,8 @@ const PRESET_NAMES: Record<Locale, Record<PresetId, string>> = {
     tiktok_1080p_vertical: '抖音 / 小红书 / 视频号',
     youtube_4k_sdr: 'B站 / 4K 超清',
     web_compat_h264: '微信 / 网页兼容',
-    master_prores_422_hq: '专业影视',
-    audio_podcast_m4a: '小宇宙 / 播客 M4A',
+    master_prores_422_hq: '专业影视 / 母带',
+    audio_podcast_m4a: '播客 / 音乐 M4A',
     audio_master_wav: '母带 / 后期 WAV',
   },
   'zh-TW': {

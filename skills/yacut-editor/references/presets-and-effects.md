@@ -21,6 +21,8 @@ Workflow presets configure the **editing color space, working precision, and ref
 ## 2. Export Presets (`--preset <id>`)
 
 > **Short-edge auto-scaling**: Platform resolution presets (`youtube_1080p_sdr`, `youtube_4k_sdr`, `bilibili_1080p60`, `bilibili_4k60`, `youtube_4k_hdr10`) align the **short edge** to your draft `canvas` aspect ratio automatically (e.g., 16:9 → 1920×1080, 9:16 → 1080×1920) with zero unwanted letterboxing. `tiktok_1080p_vertical` locks 1080×1920.
+>
+> **Timeline FPS inheritance**: Draft v1 `canvas` has **no** `canvas.fps` field (`UNKNOWN_FIELD`). Presets without a locked FPS (`youtube_1080p_sdr`, `youtube_4k_sdr`, `web_compat_h264`, `master_prores_422_hq`, etc.) inherit the **editor timeline FPS** (`--workflow`, default `30 fps`, or `23.976 fps` for `aces_2_0_cinema`), not individual clip source FPS; pass `--fps <N>` explicitly (or select FPS in Review Deck) to override.
 
 ### Platform SDR (`platform_sdr`)
 | Preset ID | Container | Video Spec | Audio Spec | Target LUFS |
@@ -40,6 +42,8 @@ Workflow presets configure the **editing color space, working precision, and ref
 | `mobile_hdr_hlg` | MP4 (`fast_start`) | HEVC Main10, 10-bit, high auto bitrate, BT.2020 HLG | AAC-LC 48 kHz 192 kbps | `-14.0` |
 
 ### Mezzanine Master & Proxy (`master_proxy`)
+> `master_prores_422_hq` and `master_prores_4444_alpha` default to `subtitle.mode = none` + `sidecar_format = srt` (clean master video + sidecar `.srt` subtitle file).
+
 | Preset ID | Container | Video Spec | Audio Spec | Target LUFS |
 | :--- | :---: | :--- | :--- | :---: |
 | `master_prores_422_hq` | MOV | ProRes 422 HQ, 10-bit 4:2:2 All-Intra, BT.709 Limited | PCM `f32le` 48 kHz | none |
@@ -55,7 +59,7 @@ Workflow presets configure the **editing color space, working precision, and ref
 ### Audio-Only & Agent Speech (`audio`)
 | Preset ID | Container | Video | Audio Spec | Target LUFS |
 | :--- | :---: | :---: | :--- | :---: |
-| `audio_master_wav` | WAV | disabled | PCM `f32le` 48 kHz Stereo | none |
+| `audio_master_wav` | WAV | disabled (`subtitle.mode = none` + `sidecar_format = srt`) | PCM `f32le` 48 kHz Stereo | none |
 | `audio_podcast_m4a` | M4A | disabled | AAC-LC 48 kHz Stereo 192 kbps | `-16.0` |
 | `audio_asr_16k_wav` | WAV | disabled | PCM `s16le` 16 kHz Mono (ASR/Whisper) | none |
 

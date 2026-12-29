@@ -87,8 +87,8 @@ YACut-plugin/
 │   ├── mcp-server.cjs                       # 单文件零依赖 stdio MCP Server（仅 Antigravity 使用）
 │   └── preview.html                         # 单文件 YACut Review Deck Web UI（< 500 KiB）
 ├── review-deck/                             # YACut Review Deck Web UI 与 Antigravity MCP 桥接源码（TypeScript）
-│   ├── ui/                                  # Canvas 渲染器、无按钮手势批注（点选/套索/框选）、「马上修改」回传
-│   ├── mcp/                                 # server.ts + daemon_manager.ts（拉起 `yacut preview-server`）
+│   ├── ui/                                  # Canvas 渲染、多轨缩略图时间轴、无按钮手势批注、15 语种 i18n、预览设置与离线导出弹窗
+│   ├── mcp/                                 # server.ts + daemon_manager.ts + ws_rpc.ts（拉起 `yacut preview-server`）
 │   └── scripts/sync-plugin.mjs              # 一键同步至仓库与本地 Antigravity / WorkBuddy / 豆包办公
 ├── skills/
 │   └── yacut-editor/
@@ -117,10 +117,19 @@ YACut-plugin/
 
 本插件内置由本地 `yacut` 引擎驱动的 **YACut Review Deck**（`yacut preview` + `yacut preview-server`）：
 
-- **零按钮直觉鼠标批注**：
+- **多轨缩略图时间轴（只读检视与点击批注）**：
+  - 由 `yacut preview-server` `ThumbnailService` + `MediaGrabber` 驱动，配备 L1 内存 LRU + L2 磁盘二级缓存（`~/.yacut/thumb_cache/`），与主预览 GPU/音频零争抢；
+  - 支持顶部拖拽调节时间轴高度（双击恢复默认）、最高缩放至 **10ms 细分刻度**，以及直接点击时间轴上的**片段（clip）/ 特效（effect）/ 转场（transition）**附着精准定位批注。
+- **零按钮直觉画布手势批注**：
   - **左键单击**：在画面上放置带编号的图钉便签；
   - **左键拖拽**：自由套索圈选（自动平滑为闭合 Catmull-Rom 曲线）；
   - **右键拖拽 / `Shift` + 左键拖拽**：框选规整矩形区域。
+- **实时预览设置、离线导出弹窗与播放控制**：
+  - **实时预览画质切换**：底栏一键切换预览分辨率（原画 / 1080p / 720p / 540p / 360p）与预览帧率（15 / 24 / 30 / 60 fps）；
+  - **离线导出弹窗（Export Popover）**：内置 8 档高频交付预设及编码/封装/画质/字幕模式与**旁挂字幕（SRT / VTT / ASS）**选项（其中 ProRes 影视母版与 `audio_master_wav` 默认 `subtitle.mode = none` + `sidecar_format = srt`），在后台线程执行导出并实时回传进度；
+  - **音频与预留工具槽**：内置静音按钮与连续音量滑杆，并在底栏预留画布工具槽位（画幅比例 / 背景 / 封面，后续版本实装）。
+- **15 语种国际化与 RTL 支持**：
+  - 完整支持 15 种语言（简中 / 繁中 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский / Italiano / Tiếng Việt / ไทย / Bahasa Indonesia / العربية），含按语种自适应的区域平台预设命名与阿拉伯语 RTL 布局。
 - **通用 Agent 零 MCP 纯 CLI 架构，Antigravity 原生 MCP App**：
   - **Antigravity**：通过 `mcp/mcp-server.cjs`（MCP App `ui://yacut/preview.html`）直接嵌入右侧 Side Pane（`aux_pane`），支持点击「马上修改」一键回传批注（`open_preview` / `get_review_notes` / `clear_review_notes`）。
   - **WorkBuddy、豆包办公、Claude Code、Cursor、Codex、Gemini CLI、OpenClaw、Trae、Windsurf、Copilot、Cline 与 Roo Code**：**纯 CLI Skill——零 MCP Server、零 Node.js、零连接器配置**。Agent 直接通过 `yacut preview open <draft.json> --resource-root <dir> --json`、`yacut preview notes --json` 与 `yacut preview clear-notes --json` 完成审片与修改闭环（WorkBuddy 可通过 `present_files([preview_url])` 在右侧结果栏展示）。

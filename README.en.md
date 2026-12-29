@@ -88,8 +88,8 @@ YACut-plugin/
 │   ├── mcp-server.cjs                       # Self-contained stdio MCP server (Antigravity only)
 │   └── preview.html                         # Single-file YACut Review Deck Web UI (< 500 KiB)
 ├── review-deck/                             # TypeScript source for YACut Review Deck UI & Antigravity MCP bridge
-│   ├── ui/                                  # Canvas renderer, zero-button gestures (pin/lasso/rect), Apply Now
-│   ├── mcp/                                 # server.ts + daemon_manager.ts (spawns `yacut preview-server`)
+│   ├── ui/                                  # Canvas renderer, multi-track thumbnail timeline, gestures, 15-locale i18n, preview & export popovers
+│   ├── mcp/                                 # server.ts + daemon_manager.ts + ws_rpc.ts (spawns `yacut preview-server`)
 │   └── scripts/sync-plugin.mjs              # One-command sync to repo + local AGY / WorkBuddy / Doubao
 ├── skills/
 │   └── yacut-editor/
@@ -118,10 +118,19 @@ YACut-plugin/
 
 This plugin ships a unified **YACut Review Deck** powered by the local `yacut` engine (`yacut preview` + `yacut preview-server`):
 
-- **Zero-button direct mouse gestures**:
+- **Multi-track thumbnail timeline (read-only inspection & click-to-note)**:
+  - Powered by `yacut preview-server` `ThumbnailService` + `MediaGrabber` with a 2-tier L1 in-memory LRU + L2 disk cache (`~/.yacut/thumb_cache/`), with zero contention against live preview GPU/audio playback;
+  - Resizable height (drag handle, double-click to reset), zoom down to **10 ms minor ticks**, and click-to-note directly on timeline **clips, effects, and transitions**.
+- **Zero-button direct canvas mouse gestures**:
   - **Left click**: drop a numbered pin sticky note;
   - **Left drag**: freehand lasso (auto-smoothed into a closed Catmull-Rom curve);
   - **Right drag / `Shift` + Left drag**: draw a crisp rectangle region.
+- **Live preview settings, offline Export Popover & transport controls**:
+  - **Live preview switcher**: switch preview resolution (Original / 1080p / 720p / 540p / 360p) and preview FPS (15 / 24 / 30 / 60 fps) on the fly;
+  - **Offline Export Popover**: background export with 8 curated presets, codec/container/quality overrides, and subtitle mode + **subtitle sidecar (SRT / VTT / ASS)** options (ProRes master presets and `audio_master_wav` default to `subtitle.mode = none` + `sidecar_format = srt`);
+  - **Volume & reserved canvas tools**: mute toggle + continuous volume slider, plus reserved canvas tool slots (aspect ratio / background / cover, queued for upcoming implementation).
+- **15-locale i18n & RTL support**:
+  - Localized across 15 languages (`zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `es`, `fr`, `de`, `pt-BR`, `ru`, `it`, `vi`, `th`, `id`, `ar`) with regional platform preset labels and full Arabic RTL layout.
 - **Zero-MCP CLI architecture for general agents, native MCP App for Antigravity**:
   - **Antigravity**: uses `mcp/mcp-server.cjs` (MCP App `ui://yacut/preview.html`) to render natively inside Antigravity's right Side Pane (`aux_pane`) with one-click Apply Now message injection (`open_preview` / `get_review_notes` / `clear_review_notes`).
   - **WorkBuddy, Doubao Office, Claude Code, Cursor, Codex, Gemini CLI, OpenClaw, Trae, Windsurf, Copilot, Cline & Roo Code**: **Pure CLI Skill — zero MCP Server, zero Node.js, zero connector setup.** Agents control Review Deck directly via `yacut preview open <draft.json> --resource-root <dir> --json`, `yacut preview notes --json`, and `yacut preview clear-notes --json` (WorkBuddy opens `preview_url` in its right results pane via `present_files([preview_url])`).

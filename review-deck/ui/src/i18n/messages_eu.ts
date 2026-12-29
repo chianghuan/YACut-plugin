@@ -103,7 +103,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alpha: macOS MOV',
     codecAlphaWebm: 'Transparent WebM',
     codecAlphaProres: 'Transparent 4444 MOV',
-    srcFps: 'Src fps',
+    srcFps: 'Timeline fps',
     nativeSize: 'Native',
   },
   es: {
@@ -203,7 +203,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alfa solo macOS MOV',
     codecAlphaWebm: 'WebM transparente',
     codecAlphaProres: '4444 MOV transparente',
-    srcFps: 'FPS orig.',
+    srcFps: 'FPS timeline',
     nativeSize: 'Nativo',
   },
   fr: {
@@ -303,7 +303,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alpha macOS MOV seul.',
     codecAlphaWebm: 'WebM transparent',
     codecAlphaProres: '4444 MOV transparent',
-    srcFps: 'FPS source',
+    srcFps: 'FPS timeline',
     nativeSize: 'Natif',
   },
   de: {
@@ -403,7 +403,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alpha nur macOS MOV',
     codecAlphaWebm: 'Transparent WebM',
     codecAlphaProres: 'Transparent 4444 MOV',
-    srcFps: 'Quell-FPS',
+    srcFps: 'Timeline-FPS',
     nativeSize: 'Nativ',
   },
   'pt-BR': {
@@ -503,7 +503,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alfa só macOS MOV',
     codecAlphaWebm: 'WebM transparente',
     codecAlphaProres: '4444 MOV transparente',
-    srcFps: 'FPS orig.',
+    srcFps: 'FPS timeline',
     nativeSize: 'Nativo',
   },
   ru: {
@@ -603,7 +603,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Альфа только macOS MOV',
     codecAlphaWebm: 'Прозрачный WebM',
     codecAlphaProres: 'Прозрачный 4444 MOV',
-    srcFps: 'Исх. FPS',
+    srcFps: 'FPS таймлайна',
     nativeSize: 'Исходный',
   },
   it: {
@@ -703,7 +703,7 @@ export const EU_MESSAGES: Record<'en' | 'es' | 'fr' | 'de' | 'pt-BR' | 'ru' | 'i
     codecAlphaMacOnly: 'Alfa solo macOS MOV',
     codecAlphaWebm: 'WebM trasparente',
     codecAlphaProres: '4444 MOV trasparente',
-    srcFps: 'FPS orig.',
+    srcFps: 'FPS timeline',
     nativeSize: 'Nativo',
   },
 };

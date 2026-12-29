@@ -103,7 +103,7 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     codecAlphaMacOnly: 'Trong suốt chỉ macOS MOV',
     codecAlphaWebm: 'WebM trong suốt',
     codecAlphaProres: '4444 MOV trong suốt',
-    srcFps: 'FPS gốc',
+    srcFps: 'FPS timeline',
     nativeSize: 'Cỡ gốc',
   },
   th: {
@@ -203,7 +203,7 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     codecAlphaMacOnly: 'โปร่งใสเฉพาะ macOS MOV',
     codecAlphaWebm: 'WebM โปร่งใส',
     codecAlphaProres: '4444 MOV โปร่งใส',
-    srcFps: 'FPS เดิม',
+    srcFps: 'FPS ไทม์ไลน์',
     nativeSize: 'ขนาดเดิม',
   },
   id: {
@@ -303,7 +303,7 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     codecAlphaMacOnly: 'Alpha hanya macOS MOV',
     codecAlphaWebm: 'WebM Transparan',
     codecAlphaProres: '4444 MOV Transparan',
-    srcFps: 'FPS asli',
+    srcFps: 'FPS timeline',
     nativeSize: 'Asli',
   },
   ar: {
@@ -403,7 +403,7 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     codecAlphaMacOnly: 'الشفافية لـ macOS MOV فقط',
     codecAlphaWebm: 'WebM شفاف',
     codecAlphaProres: '4444 MOV شفاف',
-    srcFps: 'معدل أصلي',
+    srcFps: 'FPS الخط الزمني',
     nativeSize: 'الحجم الأصلي',
   },
 };
