@@ -134,7 +134,7 @@ This runs:
 2. `npm run sync-plugin` — syncs `mcp/` and `skills/yacut-editor/` (plus `skills/yacut-craft/` when `../YACut-craft` or `YACUT_CRAFT_DIR` is present) to the repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), WorkBuddy (`~/.workbuddy/...`), and Doubao Office (`~/Doubao/skills/...`);
 3. `npm run package` (`python ../scripts/package-release.py`) — resolves `external-skills.json` (`YACUT_CRAFT_DIR` → `../YACut-craft` → shallow clone into `.cache/external-skills/`), validates all 10 JSON manifests (asserting no root `mcp.json` and zero `mcpServers` in non-Antigravity manifests) plus YAML frontmatter, and emits 4 clean, `__MACOSX`-free ZIP bundles under `dist/`:
    - `dist/yacut-editor-common.zip` — **Universal pure-CLI Skill ZIP** (`SKILL.md` at archive root with `references/craft/` merged in, zero MCP / zero Node.js) for WorkBuddy, Claude Code, Cursor, Codex, OpenClaw, Trae IDE, Windsurf, VS Code Copilot Agent, Cline, and Roo Code;
-   - `dist/yacut-craft-common.zip` — **Standalone YACut Craft Skill ZIP** (`YACut-craft` `SKILL.md` at archive root with aesthetic guardrails, pacing SOP, and 4 industry templates, zero MCP / zero Node.js);
+   - `dist/yacut-craft-common.zip` — **Standalone YACut Craft Skill ZIP** (`YACut-craft` `SKILL.md` at archive root with aesthetic guardrails, pacing SOP, and 5 industry templates, zero MCP / zero Node.js);
    - `dist/yacut-editor-doubao.zip` — **Doubao Office plugin ZIP** (`plugin.json` + `skills/yacut-editor/` + `skills/yacut-craft/`, zero MCP / zero Node.js);
    - `dist/yacut-editor-antigravity.zip` — **Antigravity full MCP App plugin ZIP** (`mcp/mcp-server.cjs` + `mcp_config.json` native right `aux_pane` Review Deck + `skills/yacut-editor/` + `skills/yacut-craft/`).
 

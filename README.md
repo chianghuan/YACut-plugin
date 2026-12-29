@@ -133,7 +133,7 @@ npm run release
 2. `npm run sync-plugin` — 将 `mcp/`、`skills/yacut-editor/`（以及本地存在 `../YACut-craft` 或 `YACUT_CRAFT_DIR` 时的 `skills/yacut-craft/`）同步至仓库及本地 Antigravity（`~/.gemini/config/plugins/yacut-editor`）、WorkBuddy（`~/.workbuddy/...`）与豆包办公（`~/Doubao/skills/...`）；
 3. `npm run package`（`python ../scripts/package-release.py`）— 按 `external-skills.json` 解析外部技能（优先级：`YACUT_CRAFT_DIR` → `../YACut-craft` → 浅克隆至 `.cache/external-skills/`），校验全部 10 份 JSON 清单（断言不存在根 `mcp.json` 且非 Antigravity 清单零 `mcpServers`）与 YAML Frontmatter，在 `dist/` 下生成 4 个命名清晰、无 `__MACOSX` 的跨平台 ZIP 包：
    - `dist/yacut-editor-common.zip`：**通用纯 CLI Skill 包**（`SKILL.md` 在根目录，内置合并 `references/craft/` 审美与模板库，零 MCP / 零 Node.js），适用于 **WorkBuddy「上传技能」**、Claude Code、Cursor、Codex、OpenClaw、Trae IDE、Windsurf、VS Code Copilot Agent、Cline、Roo Code；
-   - `dist/yacut-craft-common.zip`：**独立剪辑审美与模板 Skill 包**（`YACut-craft` `SKILL.md` 在根目录，含审美护栏、拉片节奏 SOP 与 4 套行业模板，零 MCP / 零 Node.js）；
+   - `dist/yacut-craft-common.zip`：**独立剪辑审美与模板 Skill 包**（`YACut-craft` `SKILL.md` 在根目录，含审美护栏、拉片节奏 SOP 与 5 套行业模板，零 MCP / 零 Node.js）；
    - `dist/yacut-editor-doubao.zip`：**豆包办公（Doubao Office）**专用包（「添加插件」直接上传，含 `plugin.json` + `skills/yacut-editor/` + `skills/yacut-craft/`，零 MCP / 零 Node.js）；
    - `dist/yacut-editor-antigravity.zip`：**Antigravity** 完整插件包（含 `mcp/mcp-server.cjs` + `mcp_config.json` 原生右侧 `aux_pane` 审片台 + `skills/yacut-editor/` + `skills/yacut-craft/`）。
 

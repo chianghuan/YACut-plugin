@@ -92,7 +92,7 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 | `id` | Yes | — | Unique transition ID (bind args in `params.effects[id]`) |
 | `from_clip`, `to_clip` | Yes | — | Same-track clip IDs; must be adjacent (`from.end == to.start`) and `from_clip != to_clip` |
 | `duration` | Yes | — | Overlap duration in ms (`>= 1`) |
-| `asset` | No | `"cross_dissolve"` | Key in `assets{}`, logical `package_id`, or `"cross_dissolve"` |
+| `asset` | No | `null` | Key in `assets{}` pointing to an external `.yafx` package (e.g. `cross_dissolve.yafx` or dynamically generated `.yafx`) or a registered logical `package_id`; omitted/missing falls back directly to a hard cut |
 | `layout` | No | `"handle"` | `"handle"` (borrows source handle, total duration unchanged) or `"ripple"` (shifts subsequent clips left) |
 | `alignment` | No | `0.5` | Cut-point ratio `[0.0, 1.0]` inside transition window (`handle` mode) |
 | `overflow` | No | `"freeze_edge"` | `"freeze_edge"` \| `"transparent"` \| `"loop"` when handle exceeds source bounds |
@@ -108,9 +108,9 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 ### `params.clips.<track_id/clip_id | clip_id>`
 Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, and `video`-track `text` clips:
 - **Geometry**: `x`, `y` (normalized canvas offset), `scale` (uniform shorthand), `scale_x`, `scale_y`, `rotation` (clockwise degrees), `anchor_x`, `anchor_y` (default `0.5`), `flip_x`, `flip_y` (`bool`).
-  - **Center-zoom / 16:9-to-9:16 cover math on `video`/`image` clips**: When scaling a video/image clip by `scale > 1.0`, compensate translation by `x = -(scale - 1.0) * 0.5` and `y = -(scale - 1.0) * 0.5` to keep the frame centered (otherwise scaling expands toward bottom-right and can push the image off-screen at `scale >= 3.0`). On `text` clips, `x: 0.0, y: 0.0` is canvas center.
+  - **Unified center-anchor scaling**: `scale`, `flip_*`, and `rotation` all pivot around `(anchor_x, anchor_y)` (default `(0.5, 0.5)` center of the fitted rect) on `video`, `image`, and `text` clips alike. Setting `scale: 1.12` (or `1.78` cover crop) with `x: 0.0, y: 0.0` keeps the frame centered automatically; for corner PiP (`scale = s < 1`), offset from center (`x = ±(0.5 - s * 0.5 - margin)`) or set `anchor_x: 0.0, anchor_y: 0.0`.
 - **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`)
-- **Audio** (non-`image`): `volume` (`>= 0.0`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
+- **Audio** (non-`image`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
 - **Text (`text` clips)**: `text_style` (`font_asset`, `font_size`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_radius`, `background_padding_x/y`, `align`, `line_height`, `spans[]`, `animators[]`). Colors use `#RRGGBBAA` hex strings.
 
 ### `params.effects.<effect_id | transition_id>`
@@ -158,3 +158,8 @@ Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to
 | `INVALID_EASING` | error | Unknown easing name | Use `linear`/`hold`/`ease_in`/`ease_out`/`ease_in_out`/`bezier`/`handles` |
 | `SPAN_EFFECTS_NOT_ALLOWED_IN_L1` | error | `.yafx` effect placed inside L1 `spans[]` | Move to L2 `clip.effects[]` with `[start, end)` UTF-32 indices |
 | `INVALID_EFFECT_SPAN` | error | `start`/`end` on non-text clip or `end <= start` | Use `0 <= start < end` on `text` clips only |
+| `UNKNOWN_FIELD` | error | Unknown or misplaced Draft v1 field (e.g. `canvas.fps`, L2 `clip.volume`/`scale`) | Move L1 params to `/params/clips/<id>/...` (pass `--fps` to `yacut export`) |
+| `MISSING_FONT_ASSET` | error | `--strict-portable` requires explicit `kind: "font"` in `assets{}` | Declare a `.ttf/.otf/.ttc` font in `assets{}` (or omit `--strict-portable` to use built-in OFL `Inter` + `Noto Sans SC`) |
+| `FONT_MISSING_GLYPHS` | error | No available font (draft + built-in OFL defaults + OS system fonts) covers character(s) | Bind a font covering those characters in `assets{}` (`kind: "font"`) |
+| `INVALID_FONT_FILE` | error | Font file unreadable or corrupt under FreeType/HarfBuzz | Point `assets.<font_id>.path` to a valid `.ttf/.otf/.ttc/.woff` file |
+| `system_font_fallback_used` | warning | Characters resolved via local OS system font instead of draft/built-in OFL fonts | Bundle a SIL OFL-1.1 `kind: "font"` asset if cross-OS determinism or commercial certainty is needed |

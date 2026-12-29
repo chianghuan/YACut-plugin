@@ -70,18 +70,16 @@ Workflow presets configure the **editing color space, working precision, and ref
 
 ---
 
-## 4. Official `.yafx` Effect & Transition Packages
+## 4. `.yafx` Effect & Transition Packages (Official & Dynamic On-Demand)
 
-Declare `.yafx` files in top-level `assets{}` (relative POSIX path) and bind parameters in `params.effects.<instance_id>.args`.
+Every transition and clip filter in YACut (including `cross_dissolve.yafx`) runs through the declarative `.yafx` GPU shader pipeline. Declare file-backed `.yafx` archives (or unpacked `.yafx` directories) in top-level `assets{}` (relative POSIX path) and bind parameters in `params.effects.<instance_id>.args`.
 
-### Built-In Transition
-- **`"cross_dissolve"`**: No asset file required (`"asset": "cross_dissolve"` or omit `asset`). Standard linear cross-fade.
-
-### Official `.yafx` Transitions (`tracks[].transitions[]`)
-> Transition keyframe `t` uses **normalized progress `[0.0, 1.0]`**.
+### Official External `.yafx` Transitions (`tracks[].transitions[]`)
+> Transition keyframe `t` uses **normalized progress `[0.0, 1.0]`**. The engine contains **no** hardcoded built-in transitions: declare every `.yafx` transition package (including `cross_dissolve.yafx`) in top-level `assets{}` (or register its `package_id` in `EffectPackageRegistry`). If `asset` is omitted or unavailable, YACut falls back directly to a clean **hard cut** (`progress < 0.5 ? A : B`).
 
 | Package File | Package ID | Notes | Parameters (`name`: `type`, default, `[min, max]`) |
 | :--- | :--- | :--- | :--- |
+| `cross_dissolve.yafx` | `com.yacut.transition.cross_dissolve` | Premultiplied optical dissolve (linear to smoothstep S-curve) | `curve`: `f64` (`0.0` linear → `1.0` S-curve, `[0, 1]`) |
 | `burn_wipe.yafx` | `com.yacut.transition.burn_wipe` | Direct uniform burn-edge wipe | `intensity`: `f64` (`0.8`, `[0, 2]`), `edge_width`: `f64` (`0.08`, `[0, 0.5]`), `edge_color`: `rgba` (`[1.0, 0.45, 0.1, 1.0]`) |
 | `burn_wipe_lua.yafx` | `com.yacut.transition.burn_wipe_lua` | Lua 5.4 procedural curve burn wipe | `intensity`: `f64` (`1.0`, `[0, 2]`), `edge_color`: `rgba` (`[1.0, 0.45, 0.1, 1.0]`) |
 | `glow_burn_wipe.yafx` | `com.yacut.transition.glow_burn_wipe` | Multi-pass bloom + Lua burn wipe | `intensity`: `f64` (`1.0`, `[0, 2]`), `glow`: `f64` (`1.2`, `[0, 3]`), `blur_passes`: `i64` (`2`, `[1, 4]`), `edge_color`: `rgba` (`[1.0, 0.45, 0.1, 1.0]`) |
@@ -93,3 +91,14 @@ Declare `.yafx` files in top-level `assets{}` (relative POSIX path) and bind par
 | :--- | :--- | :--- | :--- |
 | `retro_prism.yafx` | `com.yacut.filter.retro_prism` | Chromatic prism + vignette + warm/cool tint (video or whole text) | `strength`: `f64` (`0.8`, `[0, 2]`), `vignette`: `f64` (`0.45`, `[0, 1]`), `tint_color`: `rgba` (`[1.0, 0.85, 0.72, 1.0]`) |
 | `text_neon_fire.yafx` | `com.yacut.filter.text_neon_fire` | Neon glow/fire halo with `bounds_padding: 28px` (ideal for partial-span `[start, end)` on `text` clips) | `intensity`: `f64` (`1.45`, `[0, 3]`), `radius`: `f64` (`15.0`, `[1, 32]`), `shimmer_speed`: `f64` (`2.4`, `[0, 10]`), `glow_color`: `rgba` (`[1.0, 0.38, 0.08, 1.0]`) |
+
+### Dynamic On-Demand `.yafx` Transition / Filter Authoring
+Transitions and filters are **not** restricted to the packages above. Whenever a cut calls for a tailored visual transition (e.g., directional whip/motion wipe, luma/exposure flash, soft bokeh dissolve, iris/shutter reveal, chromatic glitch) and `glslangValidator` + `spirv-val` + `spirv-cross` are available, generate a custom `.yafx` package on demand:
+
+1. Write `<pkg_dir>/package.json` (`"kind": "transition"`, `params[]`, and `textures[]` binding `1 -> u_tex_a (input_a)` and `2 -> u_tex_b (input_b)`).
+2. Write `<pkg_dir>/shaders/main.frag` (`#version 450`, `layout(location = 0) in vec2 v_uv`, `layout(location = 0) out vec4 out_color`, `layout(set = 0, binding = 0, std140) uniform Params { float u_progress; float u_duration_sec; vec2 u_resolution; ... };` with premultiplied RGBA output; optional Lua 5.4 `scripts/eval.lua` for multi-pass or derived curves).
+3. Compile & pack deterministically via `pack_yafx.py`:
+   ```bash
+   python3 <YACut-cli>/tools/pack_yafx.py <pkg_dir> -o work/effects/<custom_transition>.yafx
+   ```
+4. Reference `"fx_custom": "work/effects/<custom_transition>.yafx"` in `draft.json` `assets{}` and inspect midpoint frames with `yacut inspect-video` in Step 6.
