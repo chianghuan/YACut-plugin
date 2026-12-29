@@ -308,6 +308,36 @@ export function repositionTracksInPlace(tracksEl: HTMLElement, pxPerSec: number)
   });
 }
 
+/**
+ * Keeps clip titles and effect chips pinned inside the visible scroll viewport
+ * when zoomed in on long clips (Premiere / DaVinci sticky clip label behavior).
+ */
+export function updateStickyClipOverlays(
+  tracksEl: HTMLElement,
+  scrollLeft: number,
+  pxPerSec: number,
+): void {
+  const effectiveScroll = Math.max(0, scrollLeft);
+  tracksEl.querySelectorAll<HTMLElement>('.tl-clip').forEach((clipEl) => {
+    const overlay = clipEl.querySelector<HTMLElement>('.tl-clip-overlay');
+    if (!overlay) return;
+    const startMs = Number(clipEl.dataset.startMs ?? '0');
+    const endMs = Number(clipEl.dataset.endMs ?? '0');
+    const clipLeft = msToPx(startMs, pxPerSec);
+    const clipWidth = Math.max(8, msToPx(endMs - startMs, pxPerSec));
+    const hiddenLeft = effectiveScroll - clipLeft;
+
+    if (hiddenLeft > 0 && clipWidth > 48) {
+      const shift = Math.min(hiddenLeft, Math.max(0, clipWidth - 48));
+      overlay.style.transform = `translateX(${shift.toFixed(1)}px)`;
+      overlay.style.maxWidth = `${Math.max(40, clipWidth - shift).toFixed(1)}px`;
+    } else if (overlay.style.transform) {
+      overlay.style.transform = '';
+      overlay.style.maxWidth = '';
+    }
+  });
+}
+
 export function findTimelineTargetElement(
   tracksEl: HTMLElement,
   target: TimelineNoteTarget,

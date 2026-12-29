@@ -11,6 +11,7 @@ import {
   renderTrackLabels,
   renderTrackNotePins,
   repositionTracksInPlace,
+  updateStickyClipOverlays,
 } from './timeline_dom';
 import { TimelineThumbnailStripRenderer } from './timeline_thumbs';
 
@@ -334,6 +335,7 @@ export class TimelinePanelController {
     this.deps.scrollEl.addEventListener('scroll', () => {
       if (!this.expanded) return;
       this.renderRulers();
+      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
       this.scheduleThumbs(60);
     });
 
@@ -457,6 +459,7 @@ export class TimelinePanelController {
       ? 0
       : Math.max(0, anchorTimeSec * nextPps - anchorX);
     this.renderRulers();
+    updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
   }
 
   private clientXToPtsNs(clientX: number): number {
@@ -499,6 +502,7 @@ export class TimelinePanelController {
     }
 
     this.renderRulers();
+    updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
     this.updatePlayheadPosition();
     this.scheduleThumbs(rebuildDom ? 20 : 100);
   }
