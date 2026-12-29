@@ -1,3 +1,5 @@
+import { msg } from './i18n';
+
 type StatusMode = 'idle' | 'awaiting' | 'editing' | 'stale';
 
 const SOFT_STALE_MS = 2 * 60 * 1000; // 2 minutes -> show gentle stale hint
@@ -61,7 +63,15 @@ export class AgentStatusBar {
   public markUpdated(): void {
     if (!this.isActive()) return;
     this.reset();
-    this.onUpdatedToast('草稿已更新并重新加载');
+    this.onUpdatedToast(msg().toastUpdated);
+  }
+
+  public refreshLocale(): void {
+    this.dismissBtn.title = msg().close;
+    this.dismissBtn.setAttribute('aria-label', msg().close);
+    if (this.mode !== 'idle') {
+      this.render();
+    }
   }
 
   public reset(): void {
@@ -101,14 +111,15 @@ export class AgentStatusBar {
     this.barEl.hidden = false;
 
     const clock = formatElapsed(elapsed);
+    const m = msg();
     if (displayMode === 'stale') {
-      this.textEl.textContent = `耗时较长 (${clock}) — 若 AI 已回复提问或中断，可点击右侧关闭`;
+      this.textEl.textContent = m.statusStale(clock);
     } else if (displayMode === 'awaiting') {
-      this.textEl.textContent = '已复制修改指令 — 粘贴发给 AI 后将自动刷新最新画面';
+      this.textEl.textContent = m.statusAwaiting;
     } else if (this.noteCount > 0) {
-      this.textEl.textContent = `AI 已读取 ${this.noteCount} 条意见，剪辑中 (${clock})…`;
+      this.textEl.textContent = m.statusEditingCount(this.noteCount, clock);
     } else {
-      this.textEl.textContent = `AI 正在根据修改意见重新剪辑 (${clock})…`;
+      this.textEl.textContent = m.statusEditingGeneric(clock);
     }
   }
 }

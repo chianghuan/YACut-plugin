@@ -1,0 +1,440 @@
+/* Curtain-style centered expand/collapse pull tab */
+.tl-curtain-handle-row {
+  display: flex;
+  justify-content: center;
+  margin-top: -14px;
+  margin-bottom: -2px;
+  pointer-events: none;
+  position: relative;
+  z-index: 12;
+}
+
+.tl-curtain-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border-primary);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, width 160ms ease;
+}
+
+.tl-curtain-btn:hover:not(:disabled) {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  width: 56px;
+}
+
+.tl-curtain-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.controls[data-expanded='true'] .tl-curtain-btn {
+  color: var(--accent);
+}
+
+.tl-toggle-chevron {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.controls[data-expanded='true'] .tl-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+/* Expandable Multi-Track Thumbnail Timeline (Theme-adaptive) */
+.scrubber-wrap {
+  max-height: 24px;
+  opacity: 1;
+  overflow: visible;
+  transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    margin 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.controls[data-expanded='true'] .scrubber-wrap {
+  max-height: 0;
+  opacity: 0;
+  margin-bottom: -6px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.timeline-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg-primary);
+  border: 1px solid transparent;
+  transition: max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    border-color 200ms ease;
+}
+
+.controls[data-expanded='true'] .timeline-panel {
+  max-height: 200px;
+  opacity: 1;
+  border-color: var(--border-primary);
+}
+
+.timeline-body {
+  display: flex;
+  min-height: 0;
+  max-height: 196px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.tl-labels {
+  width: 128px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+}
+
+.tl-label-ruler-spacer {
+  height: 22px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.tl-label-bottom-spacer {
+  height: 11px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.tl-label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border-primary);
+  font-size: 11px;
+  overflow: hidden;
+}
+
+.tl-label-row.is-compact {
+  height: 30px;
+}
+
+.tl-label-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.tl-badge-video {
+  background: rgba(59, 130, 246, 0.2);
+  color: #3b82f6;
+}
+
+.tl-badge-text {
+  background: rgba(245, 158, 11, 0.2);
+  color: #d97706;
+}
+
+.tl-badge-audio {
+  background: rgba(20, 184, 166, 0.2);
+  color: #0d9488;
+}
+
+.tl-badge-subtitle {
+  background: rgba(14, 165, 233, 0.2);
+  color: #0284c7;
+}
+
+.tl-badge-effect {
+  background: rgba(147, 51, 234, 0.22);
+  color: #9333ea;
+}
+
+.tl-label-id {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  background: var(--bg-primary);
+  scrollbar-width: thin;
+}
+
+.tl-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.tl-scroll::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 138, 0.4);
+  border-radius: 999px;
+}
+
+.tl-content {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.tl-ruler {
+  position: relative;
+  height: 22px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+}
+
+.tl-ruler-bottom {
+  position: relative;
+  height: 11px;
+  overflow: hidden;
+  border-top: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+}
+
+.tl-btick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
+.tl-btick-major {
+  height: 7px;
+  background: rgba(128, 128, 138, 0.55);
+}
+
+.tl-btick-minor {
+  height: 4px;
+  background: rgba(128, 128, 138, 0.25);
+}
+
+.tl-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
+.tl-tick-major {
+  height: 10px;
+  background: rgba(128, 128, 138, 0.55);
+}
+
+.tl-tick-minor {
+  height: 5px;
+  background: rgba(128, 128, 138, 0.25);
+}
+
+.tl-tick-label {
+  position: absolute;
+  left: 3px;
+  bottom: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tl-tracks {
+  position: relative;
+}
+
+.tl-track-lane {
+  position: relative;
+  height: 48px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.tl-track-lane:last-child,
+.tl-label-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.tl-track-lane.is-compact {
+  height: 30px;
+}
+
+.tl-clip {
+  position: absolute;
+  top: 2px;
+  height: 44px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary);
+  cursor: pointer;
+  transition: box-shadow 120ms ease, border-color 120ms ease, filter 120ms ease;
+}
+
+.tl-clip:hover,
+.tl-clip.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent), 0 3px 10px rgba(0, 0, 0, 0.25);
+  filter: brightness(1.07);
+  z-index: 3;
+}
+
+.tl-clip.is-selected {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 12px rgba(99, 102, 241, 0.45);
+  z-index: 5;
+}
+
+.tl-track-lane.is-compact .tl-clip {
+  height: 26px;
+  border-radius: 4px;
+}
+
+.tl-track-lane.is-compact .tl-clip-overlay {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  background: none;
+}
+
+.tl-clip-video,
+.tl-clip-image {
+  background: var(--bg-tertiary);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.tl-clip-text {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.55);
+}
+
+.tl-clip-audio {
+  background: repeating-linear-gradient(
+      90deg,
+      rgba(20, 184, 166, 0.22) 0px,
+      rgba(20, 184, 166, 0.22) 2px,
+      transparent 2px,
+      transparent 5px
+    ),
+    rgba(13, 148, 136, 0.12);
+  border-color: rgba(20, 184, 166, 0.5);
+}
+
+.tl-clip-effect {
+  background: rgba(147, 51, 234, 0.18);
+  border-color: rgba(147, 51, 234, 0.55);
+}
+
+.tl-thumb-strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tl-thumb-tile {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  border-right: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.tl-thumb-tile.is-loaded {
+  opacity: 1;
+}
+
+.tl-clip-overlay {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 2px 5px;
+  pointer-events: none;
+}
+
+.tl-clip-video .tl-clip-overlay,
+.tl-clip-image .tl-clip-overlay {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, transparent 45%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.tl-clip-label {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-clip-video .tl-clip-label,
+.tl-clip-image .tl-clip-label {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  pointer-events: none;
+  z-index: 10;
+  will-change: transform;
+}
+
+.tl-playhead-head {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 10px;
+  height: 9px;
+  background: #ef4444;
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+}
+
+.tl-playhead-line {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: -0.75px;
+  width: 1.5px;
+  background: #ef4444;
+  box-shadow: 0 0 5px rgba(239, 68, 68, 0.55);
+}
+
+.tl-playhead-foot {
+  position: absolute;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  height: 9px;
+  background: #ef4444;
+  clip-path: polygon(50% 0, 100% 55%, 100% 100%, 0 100%, 0 55%);
+}

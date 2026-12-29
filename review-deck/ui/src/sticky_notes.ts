@@ -1,8 +1,9 @@
 import type { VideoRectCss } from './canvas_renderer';
-import { clamp01, computeBoundingBox, normalizeRect, smoothClosedLasso } from './lasso_geometry';
+import { msg } from './i18n';
+import { clamp01 } from './lasso_geometry';
+import { StageDrawGestureController } from './sticky_draw_gesture';
 import {
   createStickyPopoverDom,
-  isIgnoredStageTarget,
   positionStickyPopover,
   renderNotesDrawer,
   renderScrubberNoteMarkers,
@@ -12,15 +13,14 @@ import {
 import {
   formatTimecode,
   parseServerNotes,
-  type ActiveDrawState,
   type DraftPopoverState,
   type NormPoint,
   type ReviewStickyNote,
   type StickyNotesDeps,
+  type TimelineNoteTarget,
 } from './sticky_notes_types';
 
 export {
-  formatNotesForAgent,
   formatTimecode,
   formatTriggerPromptForAgent,
   shapeLabel,
@@ -34,160 +34,147 @@ export {
 
 export class StickyNotesController {
   private readonly deps: StickyNotesDeps;
+  private readonly gesture: StageDrawGestureController;
   private notes: ReviewStickyNote[] = [];
   private nextId = 1;
   private popoverState: DraftPopoverState | null = null;
   private popoverEl: HTMLElement | null = null;
-  private activeDraw: ActiveDrawState | null = null;
   private drawerOpen = false;
   private sending = false;
   private toastTimer: number | null = null;
 
   constructor(deps: StickyNotesDeps) {
     this.deps = deps;
-    this.bindEvents();
-    this.renderAll();
-  }
-
-  private bindEvents(): void {
-    // Allow right-button drag to draw a rectangle cleanly without browser context menu.
-    this.deps.stageEl.addEventListener('contextmenu', (ev: MouseEvent) => {
-      if (this.deps.getPlaybackContext().loaded && !isIgnoredStageTarget(ev.target)) {
-        ev.preventDefault();
-      }
-    });
-
-    // Direct mouse gestures (zero mode buttons):
-    // - Left click (< 8px drag) -> pin
-    // - Left drag -> freehand lasso (auto-smoothed into closed curve)
-    // - Shift+Left drag OR Right drag -> rectangle box
-    this.deps.stageEl.addEventListener('pointerdown', (ev: PointerEvent) => {
-      const isLeft = ev.button === 0;
-      const isRight = ev.button === 2;
-      if ((!isLeft && !isRight) || isIgnoredStageTarget(ev.target)) return;
-      const ctx = this.deps.getPlaybackContext();
-      if (!ctx.loaded) return;
-
-      ev.preventDefault();
-      this.closePopover();
-      if (ctx.playing) {
-        this.deps.onPauseForNote();
-      }
-
-      const start = this.clientPointToNormalized(ev.clientX, ev.clientY);
-      const shape: 'rect' | 'lasso' = isRight || ev.shiftKey ? 'rect' : 'lasso';
-      this.activeDraw = {
-        pointerId: ev.pointerId,
-        shape,
-        startedDragging: false,
-        startClientX: ev.clientX,
-        startClientY: ev.clientY,
-        ptsNs: ctx.ptsNs,
-        timecode: formatTimecode(ctx.ptsNs),
-        start,
-        current: start,
-        rawPoints: [start],
-      };
-      try {
-        this.deps.stageEl.setPointerCapture(ev.pointerId);
-      } catch {
-        // Ignore if capture unsupported.
-      }
-    });
-
-    this.deps.stageEl.addEventListener('pointermove', (ev: PointerEvent) => {
-      if (!this.activeDraw || ev.pointerId !== this.activeDraw.pointerId) return;
-      if (!this.activeDraw.startedDragging) {
-        const movePx = Math.hypot(
-          ev.clientX - this.activeDraw.startClientX,
-          ev.clientY - this.activeDraw.startClientY,
-        );
-        if (movePx < 8) return;
-        this.activeDraw.startedDragging = true;
-      }
-
-      const pt = this.clientPointToNormalized(ev.clientX, ev.clientY);
-      this.activeDraw.current = pt;
-      if (this.activeDraw.shape === 'lasso') {
-        const last = this.activeDraw.rawPoints[this.activeDraw.rawPoints.length - 1];
-        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.004) {
-          this.activeDraw.rawPoints.push(pt);
+    this.gesture = new StageDrawGestureController({
+      stageEl: deps.stageEl,
+      isLoaded: () => deps.getPlaybackContext().loaded,
+      getPlaybackPtsAndPlaying: () => {
+        const ctx = deps.getPlaybackContext();
+        return { ptsNs: ctx.ptsNs, playing: ctx.playing };
+      },
+      toNormalized: (cx, cy) => this.clientPointToNormalized(cx, cy),
+      onBeforeStart: (wasPlaying) => {
+        this.closePopover();
+        if (wasPlaying) {
+          this.deps.onPauseForNote();
         }
-      }
-      this.renderSvg();
-    });
-
-    const finishDraw = (ev: PointerEvent) => {
-      if (!this.activeDraw || ev.pointerId !== this.activeDraw.pointerId) return;
-      const draw = this.activeDraw;
-      this.activeDraw = null;
-      try {
-        if (this.deps.stageEl.hasPointerCapture(ev.pointerId)) {
-          this.deps.stageEl.releasePointerCapture(ev.pointerId);
-        }
-      } catch {
-        // Ignore.
-      }
-
-      const endPt = this.clientPointToNormalized(ev.clientX, ev.clientY);
-      draw.current = endPt;
-
-      if (!draw.startedDragging) {
-        this.openPinPopover(draw.ptsNs, draw.timecode, endPt);
-        return;
-      }
-
-      if (draw.shape === 'rect') {
-        const rect = normalizeRect(draw.start, endPt);
-        if (rect.x2 - rect.x1 < 0.015 && rect.y2 - rect.y1 < 0.015) {
-          this.openPinPopover(draw.ptsNs, draw.timecode, endPt);
-          return;
-        }
+      },
+      onActiveDrawChange: () => this.renderSvg(),
+      onCompletePin: (ptsNs, timecode, pt) => {
+        this.openPopover({
+          mode: 'create',
+          shape: 'pin',
+          ptsNs,
+          timecode,
+          normX: pt.x,
+          normY: pt.y,
+          initialText: '',
+        });
+      },
+      onCompleteRect: (ptsNs, timecode, rect) => {
         this.openPopover({
           mode: 'create',
           shape: 'rect',
-          ptsNs: draw.ptsNs,
-          timecode: draw.timecode,
+          ptsNs,
+          timecode,
           normX: rect.x1,
           normY: rect.y1,
           rect,
           initialText: '',
         });
-        return;
-      }
-
-      // Freehand drag -> smooth into a closed smooth curve.
-      draw.rawPoints.push(endPt);
-      const smoothed = smoothClosedLasso(draw.rawPoints);
-      const bbox = computeBoundingBox(smoothed);
-      if (smoothed.length < 3 || (bbox.x2 - bbox.x1 < 0.015 && bbox.y2 - bbox.y1 < 0.015)) {
-        this.openPinPopover(draw.ptsNs, draw.timecode, endPt);
-        return;
-      }
-
-      this.openPopover({
-        mode: 'create',
-        shape: 'lasso',
-        ptsNs: draw.ptsNs,
-        timecode: draw.timecode,
-        normX: (bbox.x1 + bbox.x2) * 0.5,
-        normY: bbox.y1,
-        rect: bbox,
-        contour: smoothed,
-        initialText: '',
-      });
-    };
-
-    this.deps.stageEl.addEventListener('pointerup', finishDraw);
-    this.deps.stageEl.addEventListener('pointercancel', () => {
-      if (this.activeDraw) {
-        this.activeDraw = null;
-        this.renderSvg();
-      }
+      },
+      onCompleteLasso: (ptsNs, timecode, bbox, contour) => {
+        this.openPopover({
+          mode: 'create',
+          shape: 'lasso',
+          ptsNs,
+          timecode,
+          normX: (bbox.x1 + bbox.x2) * 0.5,
+          normY: bbox.y1,
+          rect: bbox,
+          contour,
+          initialText: '',
+        });
+      },
     });
+    this.bindUiEvents();
+    this.renderAll();
+  }
 
+  public getNotes(): ReviewStickyNote[] {
+    return [...this.notes];
+  }
+
+  public openEditNote(note: ReviewStickyNote): void {
+    const latest = this.notes.find((n) => n.id === note.id) ?? note;
+    this.drawerOpen = false;
+    this.setHoveredNote(null);
+    this.renderDrawer();
+    this.openEditForNote(latest);
+  }
+
+  public openTimelineNoteComposer(target: TimelineNoteTarget, ptsNs: number): void {
+    const ctx = this.deps.getPlaybackContext();
+    if (!ctx.loaded) return;
+    if (ctx.playing) {
+      this.deps.onPauseForNote();
+    }
+    this.openPopover({
+      mode: 'create',
+      shape: 'timeline',
+      ptsNs,
+      timecode: formatTimecode(ptsNs),
+      normX: 0.5,
+      normY: 0.82,
+      target,
+      initialText: '',
+    });
+  }
+
+  public reposition(): void {
+    this.renderSvg();
+    this.renderPins();
+    if (this.popoverEl && this.popoverState) {
+      const anchorX = this.popoverState.rect ? this.popoverState.rect.x2 : this.popoverState.normX;
+      const anchorY = this.popoverState.rect ? this.popoverState.rect.y1 : this.popoverState.normY;
+      this.positionPopover(this.popoverEl, anchorX, anchorY);
+    }
+  }
+
+  public syncTimeline(): void {
+    this.renderScrubberMarkers();
+  }
+
+  public syncNotesFromServer(rawNotes: unknown[]): void {
+    this.notes = parseServerNotes(rawNotes, () => `note-${this.nextId++}`);
+    if (this.notes.length === 0) {
+      this.drawerOpen = false;
+    }
+    this.renderAll();
+  }
+
+  public refreshLocale(): void {
+    this.renderAll();
+  }
+
+  public showToast(message: string): void {
+    this.deps.toastEl.textContent = message;
+    this.deps.toastEl.hidden = false;
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+    }
+    this.toastTimer = window.setTimeout(() => {
+      this.deps.toastEl.hidden = true;
+      this.toastTimer = null;
+    }, 4500);
+  }
+
+  private bindUiEvents(): void {
     this.deps.notesToggleBtn.addEventListener('click', () => {
       this.drawerOpen = !this.drawerOpen;
+      if (!this.drawerOpen) {
+        this.setHoveredNote(null);
+      }
       this.renderDrawer();
     });
 
@@ -196,37 +183,28 @@ export class StickyNotesController {
     });
 
     window.addEventListener('keydown', (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        if (this.activeDraw) {
-          ev.preventDefault();
-          this.activeDraw = null;
-          this.renderSvg();
-        } else if (this.popoverState) {
-          ev.preventDefault();
-          this.closePopover();
-        } else if (this.drawerOpen) {
-          ev.preventDefault();
-          this.drawerOpen = false;
-          this.renderDrawer();
-        }
+      if (ev.key !== 'Escape') return;
+      if (this.gesture.cancel()) {
+        ev.preventDefault();
+      } else if (this.popoverState) {
+        ev.preventDefault();
+        this.closePopover();
+      } else if (this.drawerOpen) {
+        ev.preventDefault();
+        this.drawerOpen = false;
+        this.setHoveredNote(null);
+        this.renderDrawer();
       }
     });
   }
 
-  private openPinPopover(ptsNs: number, timecode: string, pt: NormPoint): void {
-    this.openPopover({
-      mode: 'create',
-      shape: 'pin',
-      ptsNs,
-      timecode,
-      normX: pt.x,
-      normY: pt.y,
-      initialText: '',
-    });
-  }
-
   private openEditForNote(note: ReviewStickyNote): void {
+    const ctx = this.deps.getPlaybackContext();
+    if (ctx.playing) {
+      this.deps.onPauseForNote();
+    }
     this.deps.onSeekTo(note.ptsNs);
+    this.deps.onEditTimelineTarget?.(note.target);
     this.openPopover({
       mode: 'edit',
       noteId: note.id,
@@ -237,8 +215,29 @@ export class StickyNotesController {
       normY: note.normY,
       rect: note.rect,
       contour: note.contour,
+      target: note.target,
       initialText: note.text,
     });
+  }
+
+  private setHoveredNote(note: ReviewStickyNote | null): void {
+    this.deps.layerEl
+      .querySelectorAll('.sticky-pin.is-highlighted')
+      .forEach((el) => el.classList.remove('is-highlighted'));
+    this.deps.svgEl
+      .querySelectorAll('.sticky-shape.is-highlighted')
+      .forEach((el) => el.classList.remove('is-highlighted'));
+
+    if (note) {
+      const escaped = CSS.escape(note.id);
+      this.deps.layerEl
+        .querySelector(`.sticky-pin[data-note-id="${escaped}"]`)
+        ?.classList.add('is-highlighted');
+      this.deps.svgEl
+        .querySelector(`.sticky-shape[data-note-id="${escaped}"]`)
+        ?.classList.add('is-highlighted');
+    }
+    this.deps.onHoverNote?.(note);
   }
 
   private getAnchorRect(): VideoRectCss {
@@ -262,7 +261,10 @@ export class StickyNotesController {
     };
   }
 
-  private readonly normalizedToStagePx = (normX: number, normY: number): { x: number; y: number } => {
+  private readonly normalizedToStagePx = (
+    normX: number,
+    normY: number,
+  ): { x: number; y: number } => {
     const anchor = this.getAnchorRect();
     return {
       x: anchor.x + normX * anchor.width,
@@ -298,6 +300,7 @@ export class StickyNotesController {
             normY: state.normY,
             rect: state.rect,
             contour: state.contour,
+            target: state.target,
             text,
           });
         }
@@ -335,34 +338,16 @@ export class StickyNotesController {
   }
 
   private closePopover(): void {
+    const hadPopover = this.popoverEl !== null || this.popoverState !== null;
     if (this.popoverEl) {
       this.popoverEl.remove();
       this.popoverEl = null;
     }
     this.popoverState = null;
-    this.renderSvg();
-  }
-
-  public reposition(): void {
-    this.renderSvg();
-    this.renderPins();
-    if (this.popoverEl && this.popoverState) {
-      const anchorX = this.popoverState.rect ? this.popoverState.rect.x2 : this.popoverState.normX;
-      const anchorY = this.popoverState.rect ? this.popoverState.rect.y1 : this.popoverState.normY;
-      this.positionPopover(this.popoverEl, anchorX, anchorY);
+    if (hadPopover) {
+      this.deps.onPopoverClose?.();
     }
-  }
-
-  public syncTimeline(): void {
-    this.renderScrubberMarkers();
-  }
-
-  public syncNotesFromServer(rawNotes: unknown[]): void {
-    this.notes = parseServerNotes(rawNotes, () => `note-${this.nextId++}`);
-    if (this.notes.length === 0) {
-      this.drawerOpen = false;
-    }
-    this.renderAll();
+    this.renderSvg();
   }
 
   private notifyNotesChanged(): void {
@@ -383,7 +368,7 @@ export class StickyNotesController {
       loaded: this.deps.getPlaybackContext().loaded,
       notes: this.notes,
       popoverState: this.popoverState,
-      activeDraw: this.activeDraw,
+      activeDraw: this.gesture.currentDraw,
       toStagePx: this.normalizedToStagePx,
       onEditNote: (note) => this.openEditForNote(note),
     });
@@ -408,15 +393,17 @@ export class StickyNotesController {
   }
 
   private renderButtons(): void {
+    const m = msg();
     const count = this.notes.length;
     this.deps.notesToggleBtn.hidden = count === 0;
-    this.deps.notesToggleBtn.textContent = `意见 (${count})`;
+    this.deps.notesToggleBtn.textContent = m.notesCount(count);
     this.deps.applyNowBtn.disabled = count === 0 || this.sending;
+    this.deps.applyNowBtn.title = m.applyNowTitle;
     this.deps.applyNowBtn.textContent = this.sending
-      ? '发送中...'
+      ? m.applyNowSending
       : count > 0
-        ? `马上修改 (${count})`
-        : '马上修改';
+        ? `${m.applyNow} (${count})`
+        : m.applyNow;
   }
 
   private renderDrawer(): void {
@@ -427,16 +414,15 @@ export class StickyNotesController {
       onClearAll: () => {
         this.notes = [];
         this.drawerOpen = false;
+        this.setHoveredNote(null);
         this.closePopover();
         this.notifyNotesChanged();
         this.renderAll();
       },
-      onSelectNote: (note) => {
-        this.deps.onSeekTo(note.ptsNs);
-        this.drawerOpen = false;
-        this.renderDrawer();
-      },
+      onSelectNote: (note) => this.openEditNote(note),
+      onHoverNote: (note) => this.setHoveredNote(note),
       onDeleteNote: (noteId) => {
+        this.setHoveredNote(null);
         this.notes = this.notes.filter((n) => n.id !== noteId);
         if (this.notes.length === 0) {
           this.drawerOpen = false;
@@ -451,6 +437,7 @@ export class StickyNotesController {
     if (this.notes.length === 0 || this.sending) return;
     this.closePopover();
     this.drawerOpen = false;
+    this.setHoveredNote(null);
     this.sending = true;
     this.renderAll();
 
@@ -464,17 +451,5 @@ export class StickyNotesController {
       this.sending = false;
       this.renderAll();
     }
-  }
-
-  public showToast(message: string): void {
-    this.deps.toastEl.textContent = message;
-    this.deps.toastEl.hidden = false;
-    if (this.toastTimer !== null) {
-      window.clearTimeout(this.toastTimer);
-    }
-    this.toastTimer = window.setTimeout(() => {
-      this.deps.toastEl.hidden = true;
-      this.toastTimer = null;
-    }, 4500);
   }
 }

@@ -1,7 +1,10 @@
+import { msg } from './i18n';
 import type { PlaybackState, PreviewStateMessage } from './protocol';
+import type { TimelinePlayheadClock } from './timeline_clock';
 import type { ConnectionStatus } from './ws_client';
 
 export interface ControlActions {
+  clock: TimelinePlayheadClock;
   onTogglePlay: () => void;
   onScrubBegin: () => void;
   onScrubTo: (ptsNs: number) => void;
@@ -37,7 +40,6 @@ export class PreviewControls {
   private readonly actions: ControlActions;
 
   private readonly draftBadge: HTMLElement;
-  private readonly metaBadge: HTMLElement;
   private readonly connStatus: HTMLElement;
   private readonly connLabel: HTMLElement;
   private readonly errorBanner: HTMLElement;
@@ -59,9 +61,10 @@ export class PreviewControls {
   private readonly volumeSlider: HTMLInputElement;
 
   private loaded = false;
+  private lastConnStatus: ConnectionStatus = 'connecting';
+  private lastConnDetail?: string;
   private playbackState: PlaybackState = 'stopped';
   private durationNs = 0;
-  private currentPtsNs = 0;
   private muted = false;
   private volume = 1;
 
@@ -75,7 +78,6 @@ export class PreviewControls {
     this.actions = actions;
 
     this.draftBadge = this.mustEl('draft-badge');
-    this.metaBadge = this.mustEl('meta-badge');
     this.connStatus = this.mustEl('conn-status');
     this.connLabel = this.mustEl('conn-label');
     this.errorBanner = this.mustEl('error-banner');
@@ -97,6 +99,7 @@ export class PreviewControls {
     this.volumeSlider = this.mustEl('volume-slider') as HTMLInputElement;
 
     this.bindEvents();
+    this.actions.clock.onPtsChange((ptsNs) => this.renderTimeline(ptsNs));
     this.updateEnabledState();
   }
 
@@ -157,16 +160,14 @@ export class PreviewControls {
       }
       this.actions.onScrubBegin();
       const ptsNs = this.pointerToPtsNs(ev.clientX);
-      this.currentPtsNs = ptsNs;
-      this.renderTimeline();
+      this.actions.clock.beginScrub(ptsNs);
       this.sendThrottledScrubTo(ptsNs, true);
     });
 
     this.scrubber.addEventListener('pointermove', (ev: PointerEvent) => {
       if (!this.isScrubbing || ev.pointerId !== this.scrubPointerId) return;
       const ptsNs = this.pointerToPtsNs(ev.clientX);
-      this.currentPtsNs = ptsNs;
-      this.renderTimeline();
+      this.actions.clock.updateScrub(ptsNs);
       this.sendThrottledScrubTo(ptsNs, false);
     });
 
@@ -184,8 +185,7 @@ export class PreviewControls {
       }
       this.clearScrubThrottle();
       const ptsNs = this.pointerToPtsNs(ev.clientX);
-      this.currentPtsNs = ptsNs;
-      this.renderTimeline();
+      this.actions.clock.endScrub(ptsNs, true, 1000);
       this.actions.onScrubEnd(ptsNs);
     };
 
@@ -264,9 +264,6 @@ export class PreviewControls {
     this.loaded = state.loaded;
     this.playbackState = state.state;
     this.durationNs = Math.max(0, state.duration_ns || 0);
-    if (!this.isScrubbing) {
-      this.currentPtsNs = Math.max(0, state.pts_ns || 0);
-    }
     this.volume = typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
     this.muted = Boolean(state.muted);
 
@@ -274,16 +271,8 @@ export class PreviewControls {
       this.draftBadge.textContent = basename(state.draft_path);
       this.draftBadge.title = state.draft_path;
     } else {
-      this.draftBadge.textContent = 'No draft';
-      this.draftBadge.title = 'No draft loaded';
-    }
-
-    if (state.loaded && state.width > 0 && state.height > 0) {
-      const fpsText = state.fps > 0 ? ` · ${Number(state.fps.toFixed(2))} fps` : '';
-      this.metaBadge.textContent = `${state.width}×${state.height}${fpsText}`;
-      this.metaBadge.hidden = false;
-    } else {
-      this.metaBadge.hidden = true;
+      this.draftBadge.textContent = msg().noDraft;
+      this.draftBadge.title = msg().noDraftTitle;
     }
 
     this.emptyState.hidden = state.loaded;
@@ -295,31 +284,41 @@ export class PreviewControls {
 
     this.updateEnabledState();
     this.renderPlayButton();
-    this.renderTimeline();
+    this.renderTimeline(this.actions.clock.currentPtsNs);
     this.renderVolume();
   }
 
-  public applyFramePts(ptsNs: number, state: PlaybackState): void {
+  public applyFrameState(state: PlaybackState): void {
     this.playbackState = state;
     this.renderPlayButton();
-    if (!this.isScrubbing) {
-      this.currentPtsNs = Math.max(0, ptsNs);
-      this.renderTimeline();
-    }
   }
 
   public setConnectionStatus(status: ConnectionStatus, detail?: string): void {
+    this.lastConnStatus = status;
+    this.lastConnDetail = detail;
     this.connStatus.setAttribute('data-state', status);
+    const m = msg();
     if (status === 'connected') {
-      this.connLabel.textContent = 'Live';
-      this.connStatus.title = 'Connected to YACut preview server';
+      this.connLabel.textContent = m.connLive;
+      this.connStatus.title = m.connLiveTitle;
     } else if (status === 'connecting') {
-      this.connLabel.textContent = 'Connecting';
-      this.connStatus.title = detail || 'Connecting to preview server';
+      this.connLabel.textContent = m.connConnecting;
+      this.connStatus.title = detail || m.connConnectingTitle;
     } else {
-      this.connLabel.textContent = 'Offline';
-      this.connStatus.title = detail || 'Disconnected from preview server';
+      this.connLabel.textContent = m.connOffline;
+      this.connStatus.title = detail || m.connOfflineTitle;
     }
+  }
+
+  public refreshLocale(): void {
+    const m = msg();
+    if (!this.loaded) {
+      this.draftBadge.textContent = m.noDraft;
+      this.draftBadge.title = m.noDraftTitle;
+    }
+    this.playBtn.title = m.playTitle;
+    this.muteBtn.title = m.muteTitle;
+    this.setConnectionStatus(this.lastConnStatus, this.lastConnDetail);
   }
 
   public get isLoaded(): boolean {
@@ -327,7 +326,7 @@ export class PreviewControls {
   }
 
   public get currentTimeNs(): number {
-    return this.currentPtsNs;
+    return this.actions.clock.currentPtsNs;
   }
 
   public get totalDurationNs(): number {
@@ -366,13 +365,13 @@ export class PreviewControls {
     }
   }
 
-  private renderTimeline(): void {
-    const ratio = this.durationNs > 0 ? Math.min(1, Math.max(0, this.currentPtsNs / this.durationNs)) : 0;
+  private renderTimeline(ptsNs: number): void {
+    const ratio = this.durationNs > 0 ? Math.min(1, Math.max(0, ptsNs / this.durationNs)) : 0;
     const pct = `${(ratio * 100).toFixed(3)}%`;
     this.scrubberFill.style.width = pct;
     this.scrubberThumb.style.left = pct;
     this.scrubber.setAttribute('aria-valuenow', String(Math.round(ratio * 1000)));
-    this.timecodeEl.textContent = `${formatTimecode(this.currentPtsNs)} / ${formatTimecode(this.durationNs)}`;
+    this.timecodeEl.textContent = `${formatTimecode(ptsNs)} / ${formatTimecode(this.durationNs)}`;
   }
 
   private renderVolume(): void {

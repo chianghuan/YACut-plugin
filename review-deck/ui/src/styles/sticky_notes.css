@@ -33,10 +33,12 @@
   transition: fill 120ms ease, stroke-width 120ms ease;
 }
 
-.sticky-shape-hit:hover {
-  fill: rgba(245, 158, 11, 0.24);
-  stroke: #fbbf24;
-  stroke-width: 2.5;
+.sticky-shape-hit:hover,
+.sticky-shape.is-highlighted {
+  fill: rgba(251, 191, 36, 0.3);
+  stroke: #fde047;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.75));
 }
 
 .sticky-shape-draft {
@@ -90,9 +92,12 @@
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
-.sticky-pin:hover {
-  transform: translate(-50%, -50%) scale(1.14);
-  background: #fbbf24;
+.sticky-pin:hover,
+.sticky-pin.is-highlighted {
+  transform: translate(-50%, -50%) scale(1.24);
+  background: #fde047;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.5), 0 4px 12px rgba(0, 0, 0, 0.55);
+  z-index: 15;
 }
 
 .sticky-popover {
@@ -270,8 +275,8 @@
   position: absolute;
   right: 12px;
   bottom: 12px;
-  width: min(320px, calc(100% - 24px));
-  max-height: 220px;
+  width: min(480px, calc(100% - 24px));
+  max-height: 280px;
   display: flex;
   flex-direction: column;
   border-radius: 10px;
@@ -303,8 +308,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--border-secondary);
+  transition: background-color 120ms ease;
+}
+
+.notes-drawer-item:hover {
+  background: var(--bg-tertiary);
 }
 
 .notes-drawer-item:last-child {

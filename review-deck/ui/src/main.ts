@@ -1,13 +1,29 @@
 import './styles/base.css';
 import './styles/controls.css';
+import './styles/timeline.css';
+import './styles/timeline_annotations.css';
 import './styles/sticky_notes.css';
 import './styles/overlays.css';
+import './styles/popovers.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import { PreviewControls } from './controls';
+import { ExportPopoverController } from './export_popover';
 import { HostBridge } from './host_bridge';
+import {
+  SUPPORTED_LOCALES,
+  getLocale,
+  isRtlLocale,
+  msg,
+  onLocaleChange,
+  setLocale,
+  type Locale,
+} from './i18n';
+import { PreviewSettingsController } from './preview_settings';
 import type { PreviewConnectionInfo, PreviewStateMessage } from './protocol';
 import { StickyNotesController, formatTriggerPromptForAgent } from './sticky_notes';
+import { TimelinePlayheadClock } from './timeline_clock';
+import { TimelinePanelController } from './timeline_panel';
 import { PreviewWsClient } from './ws_client';
 
 function bootstrap(): void {
@@ -17,10 +33,12 @@ function bootstrap(): void {
   }
 
   const renderer = new CanvasRenderer(canvas);
+  const playheadClock = new TimelinePlayheadClock();
   let lastState: PreviewStateMessage | null = null;
   let pendingDraftToLoad: { draftPath: string; resourceRoot?: string } | null = null;
 
   const controls = new PreviewControls({
+    clock: playheadClock,
     onTogglePlay: () => {
       wsClient.send({ type: controls.isPlaying ? 'pause' : 'play' });
     },
@@ -51,7 +69,15 @@ function bootstrap(): void {
   const wsClient = new PreviewWsClient({
     onState: (state) => {
       lastState = state;
+      playheadClock.syncFromServer(state.pts_ns, {
+        durationNs: state.duration_ns,
+        playing: state.state === 'playing',
+        source: 'state',
+      });
       controls.applyState(state);
+      previewSettings.applyState(state);
+      exportPopover.setLoaded(state.loaded);
+      timelinePanel.setLoaded(state.loaded);
       stickyNotes.syncTimeline();
       if (!state.loaded) {
         renderer.clear();
@@ -72,6 +98,10 @@ function bootstrap(): void {
     },
     onReviewNotes: (msg) => {
       stickyNotes.syncNotesFromServer(msg.notes);
+      timelinePanel.setReviewNotes(stickyNotes.getNotes());
+    },
+    onTimeline: (msg) => {
+      timelinePanel.setTimeline(msg);
     },
     onAgentStatus: (msg) => {
       if (msg.status === 'editing') {
@@ -80,9 +110,25 @@ function bootstrap(): void {
         agentStatus.markUpdated();
       }
     },
+    onExportStatus: (status) => {
+      exportPopover.applyExportStatus(status);
+      if (status.state === 'completed' && status.output_path) {
+        stickyNotes.showToast(`${msg().exportDone}: ${status.output_path}`);
+      }
+    },
+    onExportCapabilities: (caps) => {
+      exportPopover.applyCapabilities(caps);
+    },
+    onBrowseSavePathResult: (res) => {
+      exportPopover.applyBrowseSavePathResult(res.path, res.cancelled);
+    },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
-      controls.applyFramePts(frame.ptsNs, frame.state);
+      playheadClock.syncFromServer(frame.ptsNs, {
+        playing: frame.state === 'playing',
+        source: 'frame',
+      });
+      controls.applyFrameState(frame.state);
     },
     onConnectionChange: (status, detail) => {
       controls.setConnectionStatus(status, detail);
@@ -153,30 +199,42 @@ function bootstrap(): void {
       wsClient.send({ type: 'pause' });
     },
     onSeekTo: (ptsNs) => {
+      playheadClock.jumpTo(ptsNs, 400);
       wsClient.send({ type: 'seek', pts_ns: ptsNs });
     },
     onNotesChange: (notes) => {
+      timelinePanel.setReviewNotes(notes);
       if (wsClient.isOpen()) {
         wsClient.send({ type: 'set_review_notes', notes });
       }
+    },
+    onHoverNote: (note) => {
+      timelinePanel.highlightNote(note);
+    },
+    onEditTimelineTarget: (target) => {
+      timelinePanel.selectTarget(target);
+    },
+    onPopoverClose: () => {
+      timelinePanel.clearSelection();
     },
     onApplyNotes: async (notes, draftPath) => {
       if (wsClient.isOpen()) {
         wsClient.send({ type: 'set_review_notes', notes });
       }
       const prompt = formatTriggerPromptForAgent(notes, draftPath);
+      const m = msg();
       if (bridge.canSendMessage()) {
         const res = await bridge.sendUserMessage(prompt);
         if (res.ok) {
           agentStatus.showEditing(notes.length);
           return {
             sent: true,
-            message: `已通知 AGY 拉取 ${notes.length} 条修改意见并重新剪辑...`,
+            message: m.toastSentAgy(notes.length),
           };
         }
         return {
           sent: false,
-          message: `发送失败：${res.error ?? '未知错误'}`,
+          message: m.toastSendFailed(res.error ?? 'Unknown error'),
         };
       }
       try {
@@ -184,13 +242,13 @@ function bootstrap(): void {
         agentStatus.showAwaitingPaste(notes.length);
         return {
           sent: false,
-          message: `已复制触发指令（粘贴发送给 Agent 即可自动读取全部 ${notes.length} 条标注并修改）`,
+          message: m.toastCopied(notes.length),
         };
       } catch {
         agentStatus.showAwaitingPaste(notes.length);
         return {
           sent: false,
-          message: `已同步 ${notes.length} 条标注，直接告诉 Agent「查看我的修改意见并修改」即可`,
+          message: m.toastSyncedFallback(notes.length),
         };
       }
     },
@@ -202,6 +260,92 @@ function bootstrap(): void {
     dismissBtn: document.getElementById('agent-status-dismiss') as HTMLButtonElement,
     onUpdatedToast: (msg) => stickyNotes.showToast(msg),
   });
+
+  const timelinePanel = new TimelinePanelController({
+    clock: playheadClock,
+    footerEl: document.getElementById('controls-footer')!,
+    toggleBtn: document.getElementById('timeline-toggle-btn') as HTMLButtonElement,
+    labelsEl: document.getElementById('tl-labels')!,
+    scrollEl: document.getElementById('tl-scroll')!,
+    contentEl: document.getElementById('tl-content')!,
+    rulerEl: document.getElementById('tl-ruler')!,
+    rulerBottomEl: document.getElementById('tl-ruler-bottom')!,
+    tracksEl: document.getElementById('tl-tracks')!,
+    playheadEl: document.getElementById('tl-playhead')!,
+    getOriginAndToken: () => wsClient.getHttpOriginAndToken(),
+    onScrubBegin: () => wsClient.send({ type: 'scrub_begin' }),
+    onScrubTo: (ptsNs) => wsClient.send({ type: 'scrub_to', pts_ns: ptsNs }),
+    onScrubEnd: (ptsNs) => wsClient.send({ type: 'scrub_end', pts_ns: ptsNs }),
+    onSeekTo: (ptsNs) => wsClient.send({ type: 'seek', pts_ns: ptsNs }),
+    onSelectObjectForNote: (target, ptsNs) => {
+      stickyNotes.openTimelineNoteComposer(target, ptsNs);
+    },
+    onEditNote: (note) => {
+      stickyNotes.openEditNote(note);
+    },
+  });
+
+  const previewSettings = new PreviewSettingsController({
+    btnEl: document.getElementById('preview-settings-btn') as HTMLButtonElement,
+    popoverEl: document.getElementById('preview-settings-popover')!,
+    onBeforeOpen: () => exportPopover.close(),
+    onApply: ({ maxEdge, fps }) => {
+      wsClient.send({ type: 'set_preview_settings', max_edge: maxEdge, fps });
+    },
+  });
+
+  const exportPopover = new ExportPopoverController({
+    btnEl: document.getElementById('export-btn') as HTMLButtonElement,
+    popoverEl: document.getElementById('export-popover')!,
+    onBeforeOpen: () => previewSettings.close(),
+    onBrowseSavePath: (opts) => {
+      wsClient.send({ type: 'browse_save_path', ...opts });
+    },
+    onStartExport: (payload) => {
+      wsClient.send({ type: 'start_export', ...payload });
+    },
+    onCancelExport: () => {
+      wsClient.send({ type: 'cancel_export' });
+    },
+  });
+
+  const langSelect = document.getElementById('lang-select') as HTMLSelectElement | null;
+  if (langSelect) {
+    langSelect.innerHTML = SUPPORTED_LOCALES.map(
+      (l) => `<option value="${l.id}">${l.label}</option>`,
+    ).join('');
+    langSelect.addEventListener('change', () => {
+      setLocale(langSelect.value as Locale);
+    });
+  }
+  const applyAllLocaleStrings = (): void => {
+    const m = msg();
+    const loc = getLocale();
+    document.documentElement.lang = loc;
+    document.documentElement.dir = isRtlLocale(loc) ? 'rtl' : 'ltr';
+    if (langSelect) {
+      langSelect.value = loc;
+      langSelect.title = m.langToggleTitle;
+    }
+    const emptyTitle = document.querySelector('#empty-state .empty-title');
+    if (emptyTitle) emptyTitle.textContent = m.emptyTitle;
+    const emptySubtitle = document.querySelector('#empty-state .empty-subtitle');
+    if (emptySubtitle) emptySubtitle.innerHTML = m.emptySubtitle;
+    const emptyInput = document.getElementById('empty-path-input') as HTMLInputElement | null;
+    if (emptyInput) emptyInput.placeholder = m.emptyPlaceholder;
+    const emptyBtn = document.getElementById('empty-load-btn');
+    if (emptyBtn) emptyBtn.textContent = m.loadBtn;
+
+    controls.refreshLocale();
+    previewSettings.refreshLocale();
+    exportPopover.refreshLocale();
+    stickyNotes.refreshLocale();
+    agentStatus.refreshLocale();
+    timelinePanel.refreshLocale();
+  };
+
+  onLocaleChange(applyAllLocaleStrings);
+  applyAllLocaleStrings();
 
   renderer.setOnLayoutChange(() => {
     stickyNotes.reposition();
@@ -254,6 +398,8 @@ function bootstrap(): void {
 
   window.addEventListener('beforeunload', () => {
     rootResizeObserver.disconnect();
+    playheadClock.dispose();
+    timelinePanel.dispose();
     wsClient.disconnect();
     renderer.dispose();
   });

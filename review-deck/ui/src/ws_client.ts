@@ -1,10 +1,14 @@
 import {
   parseBinaryFrame,
   type AgentStatusMessage,
+  type BrowseSavePathResultMessage,
   type ClientCommand,
   type DecodedFrame,
+  type ExportCapabilitiesMessage,
+  type ExportStatusMessage,
   type PreviewStateMessage,
   type ReviewNotesMessage,
+  type TimelineMessage,
 } from './protocol';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -12,7 +16,11 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 export interface PreviewWsCallbacks {
   onState: (state: PreviewStateMessage) => void;
   onReviewNotes?: (msg: ReviewNotesMessage) => void;
+  onTimeline?: (msg: TimelineMessage) => void;
   onAgentStatus?: (msg: AgentStatusMessage) => void;
+  onExportStatus?: (msg: ExportStatusMessage) => void;
+  onExportCapabilities?: (msg: ExportCapabilitiesMessage) => void;
+  onBrowseSavePathResult?: (msg: BrowseSavePathResultMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -46,6 +54,20 @@ export class PreviewWsClient {
 
   public get currentUrl(): string | null {
     return this.targetUrl;
+  }
+
+  public getHttpOriginAndToken(): { origin: string; token: string } | null {
+    if (!this.targetUrl) return null;
+    try {
+      const u = new URL(this.targetUrl, window.location.href);
+      const proto = u.protocol === 'wss:' ? 'https:' : 'http:';
+      return {
+        origin: `${proto}//${u.host}`,
+        token: u.searchParams.get('token') ?? '',
+      };
+    } catch {
+      return null;
+    }
   }
 
   public isOpen(): boolean {
@@ -104,13 +126,25 @@ export class PreviewWsClient {
           const parsed = JSON.parse(event.data) as
             | PreviewStateMessage
             | ReviewNotesMessage
-            | AgentStatusMessage;
+            | TimelineMessage
+            | AgentStatusMessage
+            | ExportStatusMessage
+            | ExportCapabilitiesMessage
+            | BrowseSavePathResultMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
           } else if (parsed && parsed.type === 'review_notes') {
             this.callbacks.onReviewNotes?.(parsed);
+          } else if (parsed && parsed.type === 'timeline') {
+            this.callbacks.onTimeline?.(parsed);
           } else if (parsed && parsed.type === 'agent_status') {
             this.callbacks.onAgentStatus?.(parsed);
+          } else if (parsed && parsed.type === 'export_status') {
+            this.callbacks.onExportStatus?.(parsed);
+          } else if (parsed && parsed.type === 'export_capabilities') {
+            this.callbacks.onExportCapabilities?.(parsed);
+          } else if (parsed && parsed.type === 'browse_save_path_result') {
+            this.callbacks.onBrowseSavePathResult?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.

@@ -1,9 +1,11 @@
+import { msg } from './i18n';
 import {
   buildClosedSmoothSvgPath,
   buildOpenPolylineSvgPath,
   normalizeRect,
 } from './lasso_geometry';
 import {
+  formatTimelineTargetBadge,
   shapeLabel,
   type ActiveDrawState,
   type DraftPopoverState,
@@ -29,7 +31,7 @@ export function renderStickySvg(params: {
   svgEl.innerHTML = '';
   if (!loaded) return;
 
-  const addRectEl = (rect: NormRect, cls: string, onClick?: () => void) => {
+  const addRectEl = (rect: NormRect, cls: string, onClick?: () => void, noteId?: string) => {
     const tl = toStagePx(rect.x1, rect.y1);
     const br = toStagePx(rect.x2, rect.y2);
     const el = document.createElementNS(SVG_NS, 'rect');
@@ -39,6 +41,9 @@ export function renderStickySvg(params: {
     el.setAttribute('height', Math.max(1, br.y - tl.y).toFixed(1));
     el.setAttribute('rx', '4');
     el.setAttribute('class', cls);
+    if (noteId) {
+      el.setAttribute('data-note-id', noteId);
+    }
     if (onClick) {
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -48,13 +53,21 @@ export function renderStickySvg(params: {
     svgEl.appendChild(el);
   };
 
-  const addClosedCurveEl = (contour: NormPoint[], cls: string, onClick?: () => void) => {
+  const addClosedCurveEl = (
+    contour: NormPoint[],
+    cls: string,
+    onClick?: () => void,
+    noteId?: string,
+  ) => {
     const pxPts = contour.map((p) => toStagePx(p.x, p.y));
     const d = buildClosedSmoothSvgPath(pxPts);
     if (!d) return;
     const el = document.createElementNS(SVG_NS, 'path');
     el.setAttribute('d', d);
     el.setAttribute('class', cls);
+    if (noteId) {
+      el.setAttribute('data-note-id', noteId);
+    }
     if (onClick) {
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -68,9 +81,9 @@ export function renderStickySvg(params: {
   notes.forEach((note) => {
     const openEdit = () => onEditNote(note);
     if (note.shape === 'rect' && note.rect) {
-      addRectEl(note.rect, 'sticky-shape sticky-shape-hit', openEdit);
+      addRectEl(note.rect, 'sticky-shape sticky-shape-hit', openEdit, note.id);
     } else if (note.shape === 'lasso' && note.contour && note.contour.length >= 3) {
-      addClosedCurveEl(note.contour, 'sticky-shape sticky-shape-hit', openEdit);
+      addClosedCurveEl(note.contour, 'sticky-shape sticky-shape-hit', openEdit, note.id);
     }
   });
 
@@ -111,9 +124,11 @@ export function renderStickyPins(params: {
   if (!loaded) return;
 
   notes.forEach((note, idx) => {
+    if (note.shape === 'timeline') return;
     const pin = document.createElement('button');
     pin.type = 'button';
     pin.className = `sticky-pin sticky-pin-${note.shape}`;
+    pin.dataset.noteId = note.id;
     pin.textContent = String(idx + 1);
     pin.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}] ${note.text}`;
     const { x, y } = toStagePx(note.normX, note.normY);
@@ -154,9 +169,18 @@ export function renderNotesDrawer(params: {
   notes: ReviewStickyNote[];
   onClearAll: () => void;
   onSelectNote: (note: ReviewStickyNote) => void;
+  onHoverNote?: (note: ReviewStickyNote | null) => void;
   onDeleteNote: (noteId: string) => void;
 }): void {
-  const { notesDrawerEl, drawerOpen, notes, onClearAll, onSelectNote, onDeleteNote } = params;
+  const {
+    notesDrawerEl,
+    drawerOpen,
+    notes,
+    onClearAll,
+    onSelectNote,
+    onHoverNote,
+    onDeleteNote,
+  } = params;
   if (!drawerOpen || notes.length === 0) {
     notesDrawerEl.hidden = true;
     notesDrawerEl.innerHTML = '';
@@ -166,20 +190,24 @@ export function renderNotesDrawer(params: {
   notesDrawerEl.hidden = false;
   notesDrawerEl.innerHTML = '';
 
+  const m = msg();
   const header = document.createElement('div');
   header.className = 'notes-drawer-header';
   header.innerHTML = `
-    <span>已记录的修改意见 (${notes.length})</span>
-    <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">清空</button>
+    <span>${m.notesHeader(notes.length)}</span>
+    <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">${m.clearAll}</button>
   `;
   header.querySelector('[data-action="clear-all"]')?.addEventListener('click', onClearAll);
   notesDrawerEl.appendChild(header);
 
   const list = document.createElement('div');
   list.className = 'notes-drawer-list';
+  list.addEventListener('mouseleave', () => onHoverNote?.(null));
   notes.forEach((note, idx) => {
     const item = document.createElement('div');
     item.className = 'notes-drawer-item';
+    item.addEventListener('mouseenter', () => onHoverNote?.(note));
+    item.addEventListener('mouseleave', () => onHoverNote?.(null));
 
     const body = document.createElement('button');
     body.type = 'button';
@@ -190,14 +218,16 @@ export function renderNotesDrawer(params: {
       <span class="notes-drawer-tc">${note.timecode}</span>
       <span class="notes-drawer-text"></span>
     `;
-    (body.querySelector('.notes-drawer-text') as HTMLElement).textContent = note.text;
+    (body.querySelector('.notes-drawer-text') as HTMLElement).textContent = note.target
+      ? `[${formatTimelineTargetBadge(note.target)}] ${note.text}`
+      : note.text;
     body.addEventListener('click', () => onSelectNote(note));
 
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'sticky-close-btn';
     del.textContent = '×';
-    del.title = '删除';
+    del.title = m.delete;
     del.addEventListener('click', (ev) => {
       ev.stopPropagation();
       onDeleteNote(note.id);
@@ -218,35 +248,38 @@ export function createStickyPopoverDom(params: {
   onDelete: () => void;
 }): { pop: HTMLElement; textarea: HTMLTextAreaElement } {
   const { state, noteNumber, onSave, onCancel, onDelete } = params;
+  const m = msg();
   const pop = document.createElement('div');
   pop.className = 'sticky-popover';
   pop.setAttribute('role', 'dialog');
-  pop.setAttribute('aria-label', '编辑意见便利贴');
+  pop.setAttribute('aria-label', m.noteDialogLabel);
 
   let geoText: string;
-  if (state.rect && (state.shape === 'rect' || state.shape === 'lasso')) {
+  if (state.shape === 'timeline' && state.target) {
+    geoText = formatTimelineTargetBadge(state.target);
+  } else if (state.rect && (state.shape === 'rect' || state.shape === 'lasso')) {
     const cx = Math.round(((state.rect.x1 + state.rect.x2) / 2) * 100);
     const cy = Math.round(((state.rect.y1 + state.rect.y2) / 2) * 100);
     const rw = Math.round((state.rect.x2 - state.rect.x1) * 100);
     const rh = Math.round((state.rect.y2 - state.rect.y1) * 100);
-    geoText = `${shapeLabel(state.shape)} · 中心(${cx}%,${cy}%) ${rw}%×${rh}%`;
+    geoText = `${shapeLabel(state.shape)} · ${m.geoCenter(cx, cy, rw, rh)}`;
   } else {
     const pctX = Math.round(state.normX * 100);
     const pctY = Math.round(state.normY * 100);
-    geoText = `点选 · (${pctX}%, ${pctY}%)`;
+    geoText = `${m.shapePin} · (${pctX}%, ${pctY}%)`;
   }
 
   pop.innerHTML = `
     <div class="sticky-popover-header">
       <span class="sticky-popover-meta">#${noteNumber} · ${state.timecode} · ${geoText}</span>
-      <button type="button" class="sticky-close-btn" aria-label="关闭">×</button>
+      <button type="button" class="sticky-close-btn" aria-label="${m.close}">×</button>
     </div>
-    <textarea class="sticky-textarea" rows="3" placeholder="输入编辑意见…（Enter 记录，Shift+Enter 换行）"></textarea>
+    <textarea class="sticky-textarea" rows="3" placeholder="${m.notePlaceholder}"></textarea>
     <div class="sticky-popover-actions">
-      ${state.mode === 'edit' ? '<button type="button" class="sticky-btn sticky-btn-danger" data-action="delete">删除</button>' : '<span></span>'}
+      ${state.mode === 'edit' ? `<button type="button" class="sticky-btn sticky-btn-danger" data-action="delete">${m.delete}</button>` : '<span></span>'}
       <div class="sticky-popover-actions-right">
-        <button type="button" class="sticky-btn" data-action="cancel">取消</button>
-        <button type="button" class="sticky-btn sticky-btn-primary" data-action="save">记录</button>
+        <button type="button" class="sticky-btn" data-action="cancel">${m.cancel}</button>
+        <button type="button" class="sticky-btn sticky-btn-primary" data-action="save">${m.save}</button>
       </div>
     </div>
   `;

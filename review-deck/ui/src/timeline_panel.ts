@@ -1,0 +1,430 @@
+import { msg } from './i18n';
+import type { TimelineMessage } from './protocol';
+import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
+import { TimelinePlayheadClock } from './timeline_clock';
+import {
+  buildTracksDom,
+  extractTimelineTarget,
+  findTimelineTargetElement,
+  msToPx,
+  renderTimelineRulers,
+  renderTrackLabels,
+  renderTrackNotePins,
+  repositionTracksInPlace,
+} from './timeline_dom';
+import { TimelineThumbnailStripRenderer } from './timeline_thumbs';
+
+export interface TimelinePanelDeps {
+  clock: TimelinePlayheadClock;
+  footerEl: HTMLElement;
+  toggleBtn: HTMLButtonElement;
+  labelsEl: HTMLElement;
+  scrollEl: HTMLElement;
+  contentEl: HTMLElement;
+  rulerEl: HTMLElement;
+  rulerBottomEl: HTMLElement;
+  tracksEl: HTMLElement;
+  playheadEl: HTMLElement;
+  getOriginAndToken: () => { origin: string; token: string } | null;
+  onScrubBegin: () => void;
+  onScrubTo: (ptsNs: number) => void;
+  onScrubEnd: (ptsNs: number) => void;
+  onSeekTo: (ptsNs: number) => void;
+  onSelectObjectForNote?: (target: TimelineNoteTarget, ptsNs: number) => void;
+  onEditNote?: (note: ReviewStickyNote) => void;
+}
+
+const MAX_PX_PER_SEC = 2000; // Up to 20px per 10ms minor tick (50ms major tick = 100px)
+
+export class TimelinePanelController {
+  private readonly deps: TimelinePanelDeps;
+  private readonly clock: TimelinePlayheadClock;
+  private readonly thumbs: TimelineThumbnailStripRenderer;
+  private readonly resizeObserver: ResizeObserver;
+
+  private timeline: TimelineMessage | null = null;
+  private notes: ReviewStickyNote[] = [];
+  private expanded = false;
+  private loaded = false;
+  private domBuilt = false;
+  private pxPerSec = 60;
+  private fitMode = true;
+
+  private scrubbing = false;
+  private scrubStarted = false;
+  private scrubPointerId: number | null = null;
+  private downClientX = 0;
+  private downClientY = 0;
+  private downTarget: TimelineNoteTarget | null = null;
+  private downElement: HTMLElement | null = null;
+  private selectedEl: HTMLElement | null = null;
+  private scrubRafId: number | null = null;
+  private pendingScrubNs: number | null = null;
+
+  constructor(deps: TimelinePanelDeps) {
+    this.deps = deps;
+    this.clock = deps.clock;
+    this.clock.onPtsChange(() => this.updatePlayheadPosition());
+    this.thumbs = new TimelineThumbnailStripRenderer(deps.getOriginAndToken);
+    this.bindEvents();
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.expanded || !this.timeline) return;
+      if (this.fitMode) {
+        this.applyFitZoom();
+      } else {
+        this.scheduleThumbs(90);
+      }
+    });
+    this.resizeObserver.observe(this.deps.scrollEl);
+  }
+
+  public setLoaded(loaded: boolean): void {
+    this.loaded = loaded;
+    this.deps.toggleBtn.disabled = !loaded;
+    if (!loaded && this.expanded) {
+      this.setExpanded(false);
+    }
+  }
+
+  public setTimeline(timeline: TimelineMessage): void {
+    this.timeline = timeline;
+    this.clock.setDurationMs(timeline.duration_ms);
+    this.domBuilt = false;
+    this.deps.toggleBtn.disabled = !this.loaded || timeline.tracks.length === 0;
+    if (this.expanded) {
+      if (this.fitMode) {
+        this.applyFitZoom();
+      } else {
+        this.syncLayout(true);
+      }
+    }
+  }
+
+  public setPlayhead(
+    ptsNs: number,
+    opts?: { durationNs?: number; playing?: boolean; source?: 'state' | 'frame' },
+  ): void {
+    this.clock.syncFromServer(ptsNs, opts);
+  }
+
+  public setReviewNotes(notes: ReviewStickyNote[]): void {
+    this.notes = notes;
+    if (this.expanded) {
+      this.renderRulers();
+    }
+    if (this.domBuilt) {
+      this.renderNotePins();
+    }
+  }
+
+  public refreshLocale(): void {
+    this.deps.toggleBtn.title = msg().curtainTitle;
+  }
+
+  public clearSelection(): void {
+    if (this.selectedEl) {
+      this.selectedEl.classList.remove('is-selected');
+      this.selectedEl = null;
+    }
+  }
+
+  public selectTarget(target?: TimelineNoteTarget): void {
+    this.clearSelection();
+    if (!target) return;
+    const el = findTimelineTargetElement(this.deps.tracksEl, target);
+    if (el) {
+      el.classList.add('is-selected');
+      this.selectedEl = el;
+    }
+  }
+
+  public highlightNote(note: ReviewStickyNote | null): void {
+    this.deps.contentEl
+      .querySelectorAll('.is-note-hovered')
+      .forEach((el) => el.classList.remove('is-note-hovered'));
+    if (!note) return;
+
+    const escapedId = CSS.escape(note.id);
+    this.deps.rulerEl
+      .querySelector(`.tl-note-dot[data-note-id="${escapedId}"]`)
+      ?.classList.add('is-note-hovered');
+    this.deps.tracksEl
+      .querySelector(`.tl-note-pin[data-note-id="${escapedId}"]`)
+      ?.classList.add('is-note-hovered');
+    if (note.shape === 'timeline' && note.target) {
+      findTimelineTargetElement(this.deps.tracksEl, note.target)?.classList.add('is-note-hovered');
+    }
+  }
+
+  public clearCache(): void {
+    this.thumbs.clearCache();
+  }
+
+  public dispose(): void {
+    this.resizeObserver.disconnect();
+    if (this.scrubRafId !== null) {
+      window.cancelAnimationFrame(this.scrubRafId);
+      this.scrubRafId = null;
+    }
+    this.thumbs.dispose();
+  }
+
+  public setExpanded(next: boolean): void {
+    if (this.expanded === next) return;
+    this.expanded = next;
+    this.deps.footerEl.dataset.expanded = next ? 'true' : 'false';
+    this.deps.toggleBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    if (next && this.timeline) {
+      window.requestAnimationFrame(() => {
+        if (!this.expanded) return;
+        if (this.fitMode) {
+          this.applyFitZoom();
+        } else {
+          this.syncLayout(!this.domBuilt);
+        }
+      });
+    }
+  }
+
+  private jumpAndEditNote(note: ReviewStickyNote): void {
+    this.clock.jumpTo(note.ptsNs, 300);
+    if (this.deps.onEditNote) {
+      this.deps.onEditNote(note);
+    } else {
+      this.deps.onSeekTo(note.ptsNs);
+    }
+  }
+
+  private bindEvents(): void {
+    this.deps.toggleBtn.addEventListener('click', () => {
+      if (!this.loaded) return;
+      this.setExpanded(!this.expanded);
+    });
+
+    this.deps.scrollEl.addEventListener(
+      'wheel',
+      (ev: WheelEvent) => {
+        if (!this.expanded || !this.timeline) return;
+        if (ev.shiftKey || (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) && Math.abs(ev.deltaX) > 0)) {
+          const delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+          this.deps.scrollEl.scrollLeft += delta;
+          ev.preventDefault();
+          return;
+        }
+        if (ev.deltaY !== 0) {
+          ev.preventDefault();
+          const rect = this.deps.scrollEl.getBoundingClientRect();
+          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - rect.left);
+        }
+      },
+      { passive: false },
+    );
+
+    this.deps.scrollEl.addEventListener('scroll', () => {
+      if (!this.expanded) return;
+      this.renderRulers();
+      this.scheduleThumbs(60);
+    });
+
+    this.deps.contentEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (ev.button !== 0 || !this.timeline || this.clock.currentDurationMs <= 0) return;
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('.tl-note-dot') || target?.closest('.tl-note-pin')) return;
+
+      ev.preventDefault();
+      this.scrubbing = true;
+      this.scrubStarted = false;
+      this.downClientX = ev.clientX;
+      this.downClientY = ev.clientY;
+      const extracted = extractTimelineTarget(target);
+      this.downTarget = extracted?.target ?? null;
+      this.downElement = extracted?.el ?? null;
+      this.scrubPointerId = ev.pointerId;
+      try {
+        this.deps.contentEl.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore if capture unsupported.
+      }
+      this.clock.beginScrub(this.clientXToPtsNs(ev.clientX));
+    });
+
+    this.deps.contentEl.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (!this.scrubbing || ev.pointerId !== this.scrubPointerId) return;
+      if (!this.scrubStarted) {
+        if (Math.hypot(ev.clientX - this.downClientX, ev.clientY - this.downClientY) < 5) return;
+        this.scrubStarted = true;
+        this.deps.onScrubBegin();
+      }
+      const ptsNs = this.clientXToPtsNs(ev.clientX);
+      this.clock.updateScrub(ptsNs);
+      this.pendingScrubNs = ptsNs;
+      if (this.scrubRafId === null) {
+        this.scrubRafId = window.requestAnimationFrame(() => {
+          this.scrubRafId = null;
+          if (this.scrubbing && this.scrubStarted && this.pendingScrubNs !== null) {
+            const nextPts = this.pendingScrubNs;
+            this.pendingScrubNs = null;
+            this.deps.onScrubTo(nextPts);
+          }
+        });
+      }
+    });
+
+    const finishScrub = (ev: PointerEvent) => {
+      if (!this.scrubbing || ev.pointerId !== this.scrubPointerId) return;
+      const wasDrag = this.scrubStarted;
+      const clickedTarget = this.downTarget;
+      const clickedEl = this.downElement;
+      this.scrubbing = false;
+      this.scrubStarted = false;
+      this.downTarget = null;
+      this.downElement = null;
+      this.scrubPointerId = null;
+      this.pendingScrubNs = null;
+      if (this.scrubRafId !== null) {
+        window.cancelAnimationFrame(this.scrubRafId);
+        this.scrubRafId = null;
+      }
+      try {
+        if (this.deps.contentEl.hasPointerCapture(ev.pointerId)) {
+          this.deps.contentEl.releasePointerCapture(ev.pointerId);
+        }
+      } catch {
+        // Ignore.
+      }
+      const ptsNs = this.clientXToPtsNs(ev.clientX);
+      this.clock.endScrub(ptsNs, !clickedTarget, 1000);
+
+      if (wasDrag) {
+        this.deps.onScrubEnd(ptsNs);
+      } else {
+        this.deps.onSeekTo(ptsNs);
+        if (clickedTarget && this.deps.onSelectObjectForNote) {
+          this.clearSelection();
+          if (clickedEl) {
+            clickedEl.classList.add('is-selected');
+            this.selectedEl = clickedEl;
+          }
+          this.deps.onSelectObjectForNote(clickedTarget, ptsNs);
+        }
+      }
+    };
+    this.deps.contentEl.addEventListener('pointerup', finishScrub);
+    this.deps.contentEl.addEventListener('pointercancel', finishScrub);
+  }
+
+  private minPxPerSec(): number {
+    const viewW = Math.max(160, this.deps.scrollEl.clientWidth);
+    const durSec = Math.max(0.5, this.clock.currentDurationMs / 1000);
+    return Math.max(4, viewW / durSec);
+  }
+
+  private applyFitZoom(): void {
+    this.fitMode = true;
+    this.pxPerSec = Math.min(MAX_PX_PER_SEC, this.minPxPerSec());
+    this.syncLayout(!this.domBuilt);
+    this.deps.scrollEl.scrollLeft = 0;
+  }
+
+  private zoomBy(factor: number, anchorViewportX?: number): void {
+    if (!this.timeline || this.clock.currentDurationMs <= 0) return;
+    const minPps = this.minPxPerSec();
+    const oldPps = this.pxPerSec;
+    const clamped = Math.max(minPps, Math.min(MAX_PX_PER_SEC, oldPps * factor));
+    const enteringFit = clamped <= minPps * 1.02;
+    const nextPps = enteringFit ? minPps : clamped;
+    if (Math.abs(nextPps - oldPps) < 0.01 && this.fitMode === enteringFit) return;
+    this.fitMode = enteringFit;
+
+    const anchorX =
+      typeof anchorViewportX === 'number' ? anchorViewportX : this.deps.scrollEl.clientWidth * 0.5;
+    const anchorTimeSec = (this.deps.scrollEl.scrollLeft + anchorX) / oldPps;
+
+    this.pxPerSec = nextPps;
+    this.syncLayout(false);
+    this.deps.scrollEl.scrollLeft = enteringFit
+      ? 0
+      : Math.max(0, anchorTimeSec * nextPps - anchorX);
+    this.renderRulers();
+  }
+
+  private clientXToPtsNs(clientX: number): number {
+    const rect = this.deps.contentEl.getBoundingClientRect();
+    const localX = Math.max(0, clientX - rect.left);
+    const ms = Math.max(
+      0,
+      Math.min(this.clock.currentDurationMs, (localX / this.pxPerSec) * 1000),
+    );
+    return Math.round(ms * 1_000_000);
+  }
+
+  private updatePlayheadPosition(): void {
+    if (!this.expanded || this.clock.currentDurationMs <= 0) return;
+    const x = msToPx(this.clock.currentPtsNs / 1_000_000, this.pxPerSec);
+    this.deps.playheadEl.style.transform = `translateX(${x.toFixed(2)}px)`;
+  }
+
+  private syncLayout(rebuildDom: boolean): void {
+    if (!this.timeline) return;
+    if (this.fitMode) {
+      this.deps.scrollEl.style.overflowX = 'hidden';
+      this.deps.contentEl.style.width = '100%';
+    } else {
+      this.deps.scrollEl.style.overflowX = 'auto';
+      const totalW = Math.max(
+        this.deps.scrollEl.clientWidth,
+        Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + 20,
+      );
+      this.deps.contentEl.style.width = `${totalW}px`;
+    }
+
+    if (rebuildDom || !this.domBuilt) {
+      renderTrackLabels(this.deps.labelsEl, this.timeline.tracks);
+      buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec);
+      this.renderNotePins();
+      this.domBuilt = true;
+    } else {
+      repositionTracksInPlace(this.deps.tracksEl, this.pxPerSec);
+    }
+
+    this.renderRulers();
+    this.updatePlayheadPosition();
+    this.scheduleThumbs(rebuildDom ? 20 : 100);
+  }
+
+  private renderRulers(): void {
+    if (!this.timeline) return;
+    renderTimelineRulers({
+      rulerEl: this.deps.rulerEl,
+      rulerBottomEl: this.deps.rulerBottomEl,
+      scrollEl: this.deps.scrollEl,
+      durationMs: this.clock.currentDurationMs,
+      pxPerSec: this.pxPerSec,
+      notes: this.notes,
+      onHoverNote: (note) => this.highlightNote(note),
+      onClickNote: (note) => this.jumpAndEditNote(note),
+    });
+  }
+
+  private renderNotePins(): void {
+    renderTrackNotePins({
+      tracksEl: this.deps.tracksEl,
+      notes: this.notes,
+      pxPerSec: this.pxPerSec,
+      onHoverNote: (note) => this.highlightNote(note),
+      onClickNote: (note) => this.jumpAndEditNote(note),
+    });
+  }
+
+  private scheduleThumbs(delayMs: number): void {
+    this.thumbs.schedule(delayMs, () => {
+      if (!this.expanded || !this.timeline) return null;
+      return {
+        scrollEl: this.deps.scrollEl,
+        tracksEl: this.deps.tracksEl,
+        timeline: this.timeline,
+        pxPerSec: this.pxPerSec,
+      };
+    });
+  }
+}

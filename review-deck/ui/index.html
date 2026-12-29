@@ -13,7 +13,15 @@
           <span id="draft-badge" class="draft-badge" title="No draft loaded">No draft</span>
         </div>
         <div class="topbar-right">
-          <span id="meta-badge" class="meta-badge" hidden></span>
+          <div class="topbar-popover-anchor">
+            <button id="preview-settings-btn" class="meta-badge preview-settings-btn" type="button" hidden></button>
+            <div id="preview-settings-popover" class="topbar-popover preview-settings-popover" hidden></div>
+          </div>
+          <div class="topbar-popover-anchor">
+            <button id="export-btn" class="export-btn" type="button" disabled>Export</button>
+            <div id="export-popover" class="topbar-popover export-popover" hidden></div>
+          </div>
+          <select id="lang-select" class="lang-select" aria-label="Language" title="Switch Language"></select>
           <span id="conn-status" class="conn-status" data-state="connecting" title="Connecting to preview server">
             <span class="conn-dot"></span>
             <span id="conn-label">Connecting</span>
@@ -64,14 +72,42 @@
         </div>
       </main>
 
-      <footer class="controls" aria-label="Playback controls">
-        <div id="scrubber" class="scrubber" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0">
-          <div class="scrubber-track">
-            <div id="scrubber-fill" class="scrubber-fill"></div>
-            <div id="scrubber-markers" class="scrubber-markers"></div>
-            <div id="scrubber-thumb" class="scrubber-thumb"></div>
+      <footer id="controls-footer" class="controls" data-expanded="false" aria-label="Playback controls">
+        <div class="tl-curtain-handle-row">
+          <button id="timeline-toggle-btn" class="tl-curtain-btn" type="button" disabled aria-expanded="false" title="展开 / 收起多轨缩略图时间轴">
+            <svg class="tl-toggle-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M3.5 10L8 5.5L12.5 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="scrubber-wrap" class="scrubber-wrap">
+          <div id="scrubber" class="scrubber" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0">
+            <div class="scrubber-track">
+              <div id="scrubber-fill" class="scrubber-fill"></div>
+              <div id="scrubber-markers" class="scrubber-markers"></div>
+              <div id="scrubber-thumb" class="scrubber-thumb"></div>
+            </div>
           </div>
         </div>
+
+        <section id="timeline-panel" class="timeline-panel" aria-label="Multi-track timeline">
+          <div class="timeline-body">
+            <div id="tl-labels" class="tl-labels"></div>
+            <div id="tl-scroll" class="tl-scroll">
+              <div id="tl-content" class="tl-content">
+                <div id="tl-ruler" class="tl-ruler"></div>
+                <div id="tl-tracks" class="tl-tracks"></div>
+                <div id="tl-ruler-bottom" class="tl-ruler-bottom" aria-hidden="true"></div>
+                <div id="tl-playhead" class="tl-playhead" aria-hidden="true">
+                  <div class="tl-playhead-head"></div>
+                  <div class="tl-playhead-line"></div>
+                  <div class="tl-playhead-foot"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <div class="transport-row">
           <div class="transport-left">

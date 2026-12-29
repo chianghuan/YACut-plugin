@@ -134,6 +134,24 @@ body {
   white-space: nowrap;
 }
 
+.lang-toggle-btn {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border-primary);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lang-toggle-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
 .conn-status {
   display: inline-flex;
   align-items: center;
@@ -160,6 +178,39 @@ body {
 
 .conn-status[data-state='disconnected'] .conn-dot {
   background: var(--danger-text);
+}
+
+.lang-select {
+  height: 22px;
+  max-width: 104px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.lang-select:hover,
+.lang-select:focus {
+  border-color: var(--accent);
+}
+
+/* Keep NLE timelines, scrubbers, timecodes, and transport controls LTR even in RTL locales */
+[dir='rtl'] .timeline-body,
+[dir='rtl'] .scrubber,
+[dir='rtl'] .timecode,
+[dir='rtl'] .transport-row {
+  direction: ltr;
+}
+
+[dir='rtl'] .topbar-popover {
+  right: auto;
+  left: 0;
 }
 
 .load-form {

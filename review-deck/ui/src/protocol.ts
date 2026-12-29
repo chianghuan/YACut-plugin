@@ -9,6 +9,10 @@ export interface PreviewStateMessage {
   fps: number;
   width: number;
   height: number;
+  preview_max_edge?: number;
+  preview_width?: number;
+  preview_height?: number;
+  preview_fps?: number;
   state: PlaybackState;
   pts_ns: number;
   volume: number;
@@ -28,6 +32,88 @@ export interface AgentStatusMessage {
   status: 'editing' | 'updated';
   note_count?: number;
   draft_path?: string;
+}
+
+export type ExportJobState = 'idle' | 'running' | 'completed' | 'cancelled' | 'failed' | 'paused';
+
+export interface ExportStatusMessage {
+  type: 'export_status';
+  state: ExportJobState;
+  progress: number;
+  committed_frames?: number;
+  total_frames?: number;
+  bytes_written?: number;
+  elapsed_ms?: number;
+  output_path?: string;
+  preset?: string;
+  error?: string | null;
+}
+
+export interface BrowseSavePathResultMessage {
+  type: 'browse_save_path_result';
+  cancelled: boolean;
+  path: string;
+}
+
+export interface CapabilityEntry {
+  supported: boolean;
+  reason: string;
+}
+
+export interface ExportCapabilitiesMessage {
+  type: 'export_capabilities';
+  is_macos: boolean;
+  allow_gpl_codecs: boolean;
+  has_hw_h264: boolean;
+  has_hw_hevc: boolean;
+  codecs: Record<string, CapabilityEntry>;
+  presets: Record<string, CapabilityEntry>;
+}
+
+export interface TimelineEffectItem {
+  id: string;
+  asset: string;
+  label: string;
+  bypass: boolean;
+  local_span?: boolean;
+}
+
+export interface TimelineTransitionItem {
+  id: string;
+  from_clip: string;
+  to_clip: string;
+  asset: string;
+  label: string;
+  duration_ms: number;
+  bypass: boolean;
+}
+
+export interface TimelineClipItem {
+  id: string;
+  type: 'video' | 'image' | 'audio' | 'text' | 'effect';
+  asset: string;
+  label: string;
+  start_ms: number;
+  end_ms: number;
+  source_in_ms: number;
+  speed: number;
+  reversed: boolean;
+  effects: TimelineEffectItem[];
+}
+
+export interface TimelineTrackItem {
+  id: string;
+  kind: 'video' | 'audio' | 'subtitle' | 'effect';
+  clips: TimelineClipItem[];
+  transitions: TimelineTransitionItem[];
+}
+
+export interface TimelineMessage {
+  type: 'timeline';
+  duration_ms: number;
+  fps: number;
+  canvas?: { width: number; height: number };
+  tracks: TimelineTrackItem[];
 }
 
 export interface PreviewConnectionInfo {
@@ -61,6 +147,20 @@ export type ClientCommand =
   | { type: 'set_review_notes'; notes: unknown[] }
   | { type: 'get_review_notes' }
   | { type: 'clear_review_notes' }
+  | { type: 'set_preview_settings'; max_edge?: number; fps?: number }
+  | {
+      type: 'start_export';
+      preset: string;
+      output_path?: string;
+      resolution?: string;
+      fps?: number;
+      codec?: string;
+      quality?: string;
+      format?: string;
+      subtitle_mode?: string;
+    }
+  | { type: 'cancel_export' }
+  | { type: 'browse_save_path'; default_path?: string; format?: string }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

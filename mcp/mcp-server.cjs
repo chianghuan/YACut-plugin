@@ -21481,6 +21481,9 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
               connectDomains: [
                 `ws://127.0.0.1:${conn.port}`,
                 `http://127.0.0.1:${conn.port}`
+              ],
+              resourceDomains: [
+                `http://127.0.0.1:${conn.port}`
               ]
             },
             prefersBorder: false
