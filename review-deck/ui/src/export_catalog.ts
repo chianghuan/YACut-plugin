@@ -21,14 +21,46 @@ export interface PresetOption {
 }
 
 export const PRESETS: readonly PresetOption[] = [
-  { id: 'youtube_1080p_sdr', spec: (f) => `H.264 · 1080p · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
+  {
+    id: 'youtube_1080p_sdr',
+    spec: (f) => `H.264 · 1080p · ${f}`,
+    ext: 'mp4',
+    defaultCodec: 'h264',
+  },
   { id: 'bilibili_1080p60', spec: () => 'H.264 · 1080p · 60fps', ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'tiktok_1080p_vertical', spec: () => 'H.264 · 9:16 · 30fps', ext: 'mp4', defaultCodec: 'h264' },
+  {
+    id: 'tiktok_1080p_vertical',
+    spec: () => 'H.264 · 9:16 · 30fps',
+    ext: 'mp4',
+    defaultCodec: 'h264',
+  },
   { id: 'youtube_4k_sdr', spec: (f) => `H.264 · 2160p · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'web_compat_h264', spec: (f, n) => `H.264 · ${n} · ${f}`, ext: 'mp4', defaultCodec: 'h264' },
-  { id: 'master_prores_422_hq', spec: (f) => `ProRes · MOV · ${f}`, ext: 'mov', defaultCodec: 'prores' },
-  { id: 'audio_podcast_m4a', spec: (_f, _n, a) => `${a} · AAC 192k · M4A`, ext: 'm4a', defaultCodec: '', audioOnly: true },
-  { id: 'audio_master_wav', spec: (_f, _n, a) => `${a} · PCM f32 · WAV`, ext: 'wav', defaultCodec: '', audioOnly: true },
+  {
+    id: 'web_compat_h264',
+    spec: (f, n) => `H.264 · ${n} · ${f}`,
+    ext: 'mp4',
+    defaultCodec: 'h264',
+  },
+  {
+    id: 'master_prores_422_hq',
+    spec: (f) => `ProRes · MOV · ${f}`,
+    ext: 'mov',
+    defaultCodec: 'prores',
+  },
+  {
+    id: 'audio_podcast_m4a',
+    spec: (_f, _n, a) => `${a} · AAC 192k · M4A`,
+    ext: 'm4a',
+    defaultCodec: '',
+    audioOnly: true,
+  },
+  {
+    id: 'audio_master_wav',
+    spec: (_f, _n, a) => `${a} · PCM f32 · WAV`,
+    ext: 'wav',
+    defaultCodec: '',
+    audioOnly: true,
+  },
 ];
 
 export const CODEC_OPTIONS: readonly {

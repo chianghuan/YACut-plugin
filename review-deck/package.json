@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "lint": "biome check ui/src mcp scripts",
+    "lint:fix": "biome check --write ui/src mcp scripts",
     "build:ui": "vite build",
     "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/mcp-server.cjs",
     "build": "npm run typecheck && npm run build:ui && npm run build:mcp",
@@ -19,6 +21,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^22.0.0",
     "@types/ws": "^8.18.0",
     "esbuild": "^0.25.0",

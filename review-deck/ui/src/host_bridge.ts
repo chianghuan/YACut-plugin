@@ -1,8 +1,4 @@
-import {
-  App,
-  applyDocumentTheme,
-  applyHostStyleVariables,
-} from '@modelcontextprotocol/ext-apps';
+import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import type { PreviewConnectionInfo } from './protocol';
 
 export interface HostBridgeCallbacks {
@@ -194,7 +190,7 @@ export class HostBridge {
         role: 'user',
         content: [{ type: 'text', text }],
       });
-      if (res && res.isError) {
+      if (res?.isError) {
         return { ok: false, error: 'AGY rejected the message.' };
       }
       return { ok: true };

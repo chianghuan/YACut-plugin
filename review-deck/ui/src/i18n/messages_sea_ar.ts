@@ -16,7 +16,8 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     connOffline: 'Mất kết nối',
     connOfflineTitle: 'Đã ngắt kết nối máy chủ',
     emptyTitle: 'Chưa tải bản nháp',
-    emptySubtitle: 'Nhập đường dẫn tệp <code>draft.json</code> hoặc media bên dưới, hoặc nhờ Agent mở xem trước.',
+    emptySubtitle:
+      'Nhập đường dẫn tệp <code>draft.json</code> hoặc media bên dưới, hoặc nhờ Agent mở xem trước.',
     emptyPlaceholder: 'vd: /path/to/draft.json hoặc media.mp4',
     loadBtn: 'Tải',
     playTitle: 'Phát / Tạm dừng (Space)',
@@ -163,8 +164,7 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     triggerPrompt: EN_TRIGGER,
     langToggleTitle: 'เปลี่ยนภาษา',
     previewBadge: (res, fps) => `พรีวิว ${res} · ${fps}fps`,
-    previewBadgeTitle: (cw, ch) =>
-      `คุณภาพพรีวิว (แคนวาส ${cw}×${ch}) คลิกเพื่อปรับ ไม่มีผลต่อการส่งออก`,
+    previewBadgeTitle: (cw, ch) => `คุณภาพพรีวิว (แคนวาส ${cw}×${ch}) คลิกเพื่อปรับ ไม่มีผลต่อการส่งออก`,
     previewSettingsHeader: 'ตั้งค่าพรีวิว',
     previewSettingsHint: 'มีผลเฉพาะพรีวิวสด ไม่กระทบคุณภาพการส่งออก',
     previewResLabel: 'ความละเอียดพรีวิว',
@@ -226,7 +226,8 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     connOffline: 'Terputus',
     connOfflineTitle: 'Terputus dari server',
     emptyTitle: 'Belum Ada Draf',
-    emptySubtitle: 'Masukkan path lokal <code>draft.json</code> atau media di bawah, atau minta Agent membuka pratinjau.',
+    emptySubtitle:
+      'Masukkan path lokal <code>draft.json</code> atau media di bawah, atau minta Agent membuka pratinjau.',
     emptyPlaceholder: 'mis. /path/to/draft.json atau media.mp4',
     loadBtn: 'Muat',
     playTitle: 'Putar / Jeda (Space)',
@@ -331,7 +332,8 @@ export const SEA_AR_MESSAGES: Record<'vi' | 'th' | 'id' | 'ar', MessageBundle> =
     connOffline: 'غير متصل',
     connOfflineTitle: 'تم قطع الاتصال بالخادم',
     emptyTitle: 'لم يتم تحميل أي مسودة',
-    emptySubtitle: 'أدخل مسار <code>draft.json</code> أو ملف وسائط أدناه، أو اطلب من الوكيل فتح المعاينة.',
+    emptySubtitle:
+      'أدخل مسار <code>draft.json</code> أو ملف وسائط أدناه، أو اطلب من الوكيل فتح المعاينة.',
     emptyPlaceholder: 'مثال: /path/to/draft.json أو media.mp4',
     loadBtn: 'تحميل',
     playTitle: 'تشغيل / إيقاف مؤقت (Space)',

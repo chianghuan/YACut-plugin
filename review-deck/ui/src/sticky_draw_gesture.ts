@@ -1,8 +1,8 @@
 import { computeBoundingBox, normalizeRect, smoothClosedLasso } from './lasso_geometry';
 import { isIgnoredStageTarget } from './sticky_notes_renderer';
 import {
-  formatTimecode,
   type ActiveDrawState,
+  formatTimecode,
   type NormPoint,
   type NormRect,
 } from './sticky_notes_types';

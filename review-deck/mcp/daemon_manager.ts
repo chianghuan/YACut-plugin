@@ -1,12 +1,12 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import {
-  sendWsCommand,
-  sendWsReviewNotesCommand,
   type PreviewStateResponse,
   type ReviewNotesResponse,
+  sendWsCommand,
+  sendWsReviewNotesCommand,
 } from './ws_rpc';
 
 export type { PreviewStateResponse, ReviewNotesResponse } from './ws_rpc';
@@ -183,7 +183,8 @@ export class DaemonManager {
       if (bindPort > 0) {
         args.push('--port', String(bindPort));
       }
-      const staticHtml = process.env.YACUT_PREVIEW_HTML?.trim() || path.join(__dirname, 'preview.html');
+      const staticHtml =
+        process.env.YACUT_PREVIEW_HTML?.trim() || path.join(__dirname, 'preview.html');
       if (fs.existsSync(staticHtml)) {
         args.push('--static-html', staticHtml);
       }
@@ -195,7 +196,11 @@ export class DaemonManager {
           windowsHide: true,
         });
       } catch (err) {
-        reject(new Error(`Failed to spawn "${bin}": ${err instanceof Error ? err.message : String(err)}`));
+        reject(
+          new Error(
+            `Failed to spawn "${bin}": ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
         return;
       }
 
@@ -208,7 +213,9 @@ export class DaemonManager {
         settled = true;
         this.killChildImmediate();
         reject(
-          new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim()),
+          new Error(
+            `Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim(),
+          ),
         );
       }, HANDSHAKE_TIMEOUT_MS);
 
@@ -380,12 +387,20 @@ export class DaemonManager {
   public async getReviewNotes(): Promise<ReviewNotesResponse> {
     const conn = this.getCurrentConnection();
     if (!conn) return this.emptyReviewNotes();
-    return sendWsReviewNotesCommand(conn.wsUrl, { type: 'get_review_notes' }, this.emptyReviewNotes());
+    return sendWsReviewNotesCommand(
+      conn.wsUrl,
+      { type: 'get_review_notes' },
+      this.emptyReviewNotes(),
+    );
   }
 
   public async clearReviewNotes(): Promise<ReviewNotesResponse> {
     const conn = this.getCurrentConnection();
     if (!conn) return this.emptyReviewNotes();
-    return sendWsReviewNotesCommand(conn.wsUrl, { type: 'clear_review_notes' }, this.emptyReviewNotes());
+    return sendWsReviewNotesCommand(
+      conn.wsUrl,
+      { type: 'clear_review_notes' },
+      this.emptyReviewNotes(),
+    );
   }
 }

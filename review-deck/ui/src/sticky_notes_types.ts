@@ -1,5 +1,6 @@
 import type { VideoRectCss } from './canvas_renderer';
 import { msg } from './i18n';
+
 export { formatTimecode } from './controls';
 
 export type AnnotationMode = 'pin' | 'rect' | 'lasso' | 'timeline';
@@ -71,7 +72,10 @@ export interface StickyNotesDeps {
   getTimelineNoteAnchorClientX?: (note: ReviewStickyNote) => number | null;
   onDismissExternalPopovers?: () => boolean;
   onPopoverClose?: () => void;
-  onApplyNotes: (notes: ReviewStickyNote[], draftPath: string) => Promise<{ sent: boolean; message: string }>;
+  onApplyNotes: (
+    notes: ReviewStickyNote[],
+    draftPath: string,
+  ) => Promise<{ sent: boolean; message: string }>;
 }
 
 export interface DraftPopoverState {
@@ -124,10 +128,7 @@ export function formatTimelineTargetBadge(target: TimelineNoteTarget): string {
   return `🎬 ${target.label} (${scope})`;
 }
 
-export function parseServerNotes(
-  rawNotes: unknown[],
-  allocId: () => string,
-): ReviewStickyNote[] {
+export function parseServerNotes(rawNotes: unknown[], allocId: () => string): ReviewStickyNote[] {
   const parsed: ReviewStickyNote[] = [];
   const seenIds = new Set<string>();
   for (const item of rawNotes) {

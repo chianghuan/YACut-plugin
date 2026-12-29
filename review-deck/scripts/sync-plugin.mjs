@@ -58,7 +58,9 @@ function copyPair(targetMcpDir, label) {
   }
   const htmlKiB = (fs.statSync(htmlDst).size / 1024).toFixed(1);
   const mcpKiB = (fs.statSync(mcpDst).size / 1024).toFixed(1);
-  console.log(`[${label}] Synced preview.html (${htmlKiB} KiB) & mcp-server.cjs (${mcpKiB} KiB) -> ${targetMcpDir}`);
+  console.log(
+    `[${label}] Synced preview.html (${htmlKiB} KiB) & mcp-server.cjs (${mcpKiB} KiB) -> ${targetMcpDir}`,
+  );
 }
 
 function copyDirRecursive(srcDir, dstDir) {
@@ -86,7 +88,9 @@ function syncPureSkill(targetSkillDir, label) {
   fs.mkdirSync(assetsDir, { recursive: true });
   fs.copyFileSync(htmlSrc, path.join(assetsDir, 'preview.html'));
   const htmlKiB = (fs.statSync(path.join(assetsDir, 'preview.html')).size / 1024).toFixed(1);
-  console.log(`[${label}] Synced unified skill (with references/craft/) + assets/preview.html (${htmlKiB} KiB) -> ${targetSkillDir}`);
+  console.log(
+    `[${label}] Synced unified skill (with references/craft/) + assets/preview.html (${htmlKiB} KiB) -> ${targetSkillDir}`,
+  );
 }
 
 function removeLegacyStandaloneCraft(targetCraftDir, label) {
@@ -112,7 +116,9 @@ if (craftRefsSrc) {
   replaceDirClean(craftRefsSrc, repoCraftRefsDst);
   console.log(`[repo] Synced upstream YACut-craft references -> ${repoCraftRefsDst}`);
 } else if (!fs.existsSync(path.join(repoCraftRefsDst, 'aesthetic-guardrails.md'))) {
-  console.error(`Missing YACut-craft references (checked YACUT_CRAFT_DIR, ../YACut-craft, and .cache/external-skills/yacut-craft).`);
+  console.error(
+    `Missing YACut-craft references (checked YACUT_CRAFT_DIR, ../YACut-craft, and .cache/external-skills/yacut-craft).`,
+  );
   process.exit(1);
 }
 removeLegacyStandaloneCraft(path.join(repoRoot, 'skills', 'yacut-craft'), 'repo');
@@ -169,8 +175,10 @@ if (fs.existsSync(wbUserMcpPath)) {
     const cfg = JSON.parse(fs.readFileSync(wbUserMcpPath, 'utf8'));
     if (cfg?.mcpServers?.['yacut-preview']) {
       delete cfg.mcpServers['yacut-preview'];
-      fs.writeFileSync(wbUserMcpPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-      console.log(`[workbuddy-user-mcp] Removed legacy yacut-preview MCP entry from ${wbUserMcpPath}`);
+      fs.writeFileSync(wbUserMcpPath, `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
+      console.log(
+        `[workbuddy-user-mcp] Removed legacy yacut-preview MCP entry from ${wbUserMcpPath}`,
+      );
     }
   } catch (err) {
     console.warn(`[workbuddy-user-mcp] Skipped updating ${wbUserMcpPath}:`, err);

@@ -69,7 +69,8 @@ export class ThumbnailLoader {
 
   private pump(): void {
     while (this.activeCount < MAX_CONCURRENT && this.queue.length > 0) {
-      const next = this.queue.shift()!;
+      const next = this.queue.shift();
+      if (!next) break;
       if (next.generation !== this.generation) continue;
       const existing = this.blobCache.get(next.key);
       if (existing) {

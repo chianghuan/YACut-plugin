@@ -26,7 +26,9 @@
   text-align: left;
   font-family: inherit;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .export-preset-card:hover:not(:disabled) {
@@ -137,7 +139,10 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition:
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
 }
 
 .export-reset-btn:hover:not(:disabled) {

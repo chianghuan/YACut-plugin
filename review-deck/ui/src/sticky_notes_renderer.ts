@@ -5,13 +5,13 @@ import {
   normalizeRect,
 } from './lasso_geometry';
 import {
-  formatTimelineTargetBadge,
-  shapeLabel,
   type ActiveDrawState,
   type DraftPopoverState,
+  formatTimelineTargetBadge,
   type NormPoint,
   type NormRect,
   type ReviewStickyNote,
+  shapeLabel,
 } from './sticky_notes_types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -93,13 +93,17 @@ export function renderStickySvg(params: {
   if (popoverState && popoverState.mode === 'create') {
     if (popoverState.shape === 'rect' && popoverState.rect) {
       addRectEl(popoverState.rect, 'sticky-shape sticky-shape-draft');
-    } else if (popoverState.shape === 'lasso' && popoverState.contour && popoverState.contour.length >= 3) {
+    } else if (
+      popoverState.shape === 'lasso' &&
+      popoverState.contour &&
+      popoverState.contour.length >= 3
+    ) {
       addClosedCurveEl(popoverState.contour, 'sticky-shape sticky-shape-draft');
     }
   }
 
   // 3. Active in-progress drag preview.
-  if (activeDraw && activeDraw.startedDragging) {
+  if (activeDraw?.startedDragging) {
     if (activeDraw.shape === 'rect') {
       const rect = normalizeRect(activeDraw.start, activeDraw.current);
       addRectEl(rect, 'sticky-shape sticky-shape-active');
@@ -123,7 +127,9 @@ export function renderStickyPins(params: {
   onEditNote: (note: ReviewStickyNote) => void;
 }): void {
   const { layerEl, loaded, notes, editingNoteId, toStagePx, onEditNote } = params;
-  layerEl.querySelectorAll('.sticky-pin').forEach((el) => el.remove());
+  for (const el of layerEl.querySelectorAll('.sticky-pin')) {
+    el.remove();
+  }
   if (!loaded) return;
 
   notes.forEach((note, idx) => {

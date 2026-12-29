@@ -11,25 +11,25 @@ import {
   renderStickySvg,
 } from './sticky_notes_renderer';
 import {
-  formatTimecode,
-  parseServerNotes,
   type DraftPopoverState,
+  formatTimecode,
   type NormPoint,
+  parseServerNotes,
   type ReviewStickyNote,
   type StickyNotesDeps,
   type TimelineNoteTarget,
 } from './sticky_notes_types';
 
 export {
+  type AnnotationMode,
   formatTimecode,
   formatTriggerPromptForAgent,
-  shapeLabel,
-  type AnnotationMode,
   type NormPoint,
   type NormRect,
   type NoteShape,
   type ReviewStickyNote,
   type StickyNotesDeps,
+  shapeLabel,
 } from './sticky_notes_types';
 
 export class StickyNotesController {
@@ -262,8 +262,7 @@ export class StickyNotesController {
     }
     this.deps.onSeekTo(note.ptsNs);
     this.deps.onEditTimelineTarget?.(note.target);
-    const anchorClientX =
-      note.shape === 'timeline' ? this.resolveTimelineClientX(note) : undefined;
+    const anchorClientX = note.shape === 'timeline' ? this.resolveTimelineClientX(note) : undefined;
     this.openPopover({
       mode: 'edit',
       noteId: note.id,
@@ -295,12 +294,12 @@ export class StickyNotesController {
   }
 
   private setHoveredNote(note: ReviewStickyNote | null): void {
-    this.deps.layerEl
-      .querySelectorAll('.sticky-pin.is-highlighted')
-      .forEach((el) => el.classList.remove('is-highlighted'));
-    this.deps.svgEl
-      .querySelectorAll('.sticky-shape.is-highlighted')
-      .forEach((el) => el.classList.remove('is-highlighted'));
+    for (const el of this.deps.layerEl.querySelectorAll('.sticky-pin.is-highlighted')) {
+      el.classList.remove('is-highlighted');
+    }
+    for (const el of this.deps.svgEl.querySelectorAll('.sticky-shape.is-highlighted')) {
+      el.classList.remove('is-highlighted');
+    }
 
     if (note) {
       const escaped = CSS.escape(note.id);
@@ -486,7 +485,11 @@ export class StickyNotesController {
   private renderButtons(): void {
     const m = msg();
     const count = this.notes.length;
-    const baseLabel = m.notesCount(count).replace(/\s*\(\d+\)\s*$/, '').trim() || m.notesCount(count);
+    const baseLabel =
+      m
+        .notesCount(count)
+        .replace(/\s*\(\d+\)\s*$/, '')
+        .trim() || m.notesCount(count);
     this.deps.notesToggleBtn.hidden = false;
     this.deps.notesToggleBtn.disabled = count === 0;
     this.deps.notesToggleBtn.classList.toggle('has-notes', count > 0);

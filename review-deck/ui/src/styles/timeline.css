@@ -15,7 +15,7 @@
   transition: background-color 120ms ease;
 }
 
-.controls[data-expanded='true'] .tl-resize-handle {
+.controls[data-expanded="true"] .tl-resize-handle {
   display: block;
 }
 
@@ -49,7 +49,10 @@
   background: var(--bg-secondary);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, width 160ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    width 160ms ease;
 }
 
 .tl-curtain-btn:hover:not(:disabled) {
@@ -63,7 +66,7 @@
   cursor: default;
 }
 
-.controls[data-expanded='true'] .tl-curtain-btn {
+.controls[data-expanded="true"] .tl-curtain-btn {
   color: var(--accent);
 }
 
@@ -71,7 +74,7 @@
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.controls[data-expanded='true'] .tl-toggle-chevron {
+.controls[data-expanded="true"] .tl-toggle-chevron {
   transform: rotate(180deg);
 }
 
@@ -80,12 +83,13 @@
   max-height: 24px;
   opacity: 1;
   overflow: visible;
-  transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 160ms ease,
     margin 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.controls[data-expanded='true'] .scrubber-wrap {
+.controls[data-expanded="true"] .scrubber-wrap {
   max-height: 0;
   opacity: 0;
   margin-bottom: -6px;
@@ -103,12 +107,13 @@
   border-radius: 8px;
   background: var(--bg-primary);
   border: 1px solid transparent;
-  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 180ms ease,
     border-color 200ms ease;
 }
 
-.controls[data-expanded='true'] .timeline-panel {
+.controls[data-expanded="true"] .timeline-panel {
   height: var(--tl-h, 176px);
   opacity: 1;
   border-color: var(--border-primary);
@@ -336,19 +341,26 @@
   border: 1px solid var(--border-primary);
   background: var(--bg-tertiary);
   cursor: pointer;
-  transition: box-shadow 120ms ease, border-color 120ms ease, filter 120ms ease;
+  transition:
+    box-shadow 120ms ease,
+    border-color 120ms ease,
+    filter 120ms ease;
 }
 
 .tl-clip:hover {
   border-color: #fbbf24;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85), 0 0 12px rgba(251, 191, 36, 0.55);
+  box-shadow:
+    0 0 0 2px rgba(245, 158, 11, 0.85),
+    0 0 12px rgba(251, 191, 36, 0.55);
   filter: brightness(1.1);
   z-index: 4;
 }
 
 .tl-clip.is-selected {
   border-color: #fde047;
-  box-shadow: 0 0 0 2px #f59e0b, 0 0 14px rgba(251, 191, 36, 0.75);
+  box-shadow:
+    0 0 0 2px #f59e0b,
+    0 0 14px rgba(251, 191, 36, 0.75);
   filter: brightness(1.14);
   z-index: 6;
 }
@@ -378,7 +390,8 @@
 }
 
 .tl-clip-audio {
-  background: repeating-linear-gradient(
+  background:
+    repeating-linear-gradient(
       90deg,
       rgba(20, 184, 166, 0.22) 0px,
       rgba(20, 184, 166, 0.22) 2px,
@@ -427,7 +440,12 @@
 
 .tl-clip-video .tl-clip-overlay,
 .tl-clip-image .tl-clip-overlay {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, transparent 45%, rgba(0, 0, 0, 0.42) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    transparent 45%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
 }
 
 .tl-clip-label {

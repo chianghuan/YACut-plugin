@@ -12,7 +12,8 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     connOfflineTitle: '与 YACut 审片服务断开连接',
     emptyTitle: '尚未加载草稿',
     emptySubtitle: '在下方输入本地 <code>draft.json</code> 或媒体文件路径，或让 Agent 打开预览。',
-    emptyPlaceholder: '例如：e:\\work\\yacut-cli\\tests\\data\\media-720p\\BigBuckBunny-720p-av.mp4',
+    emptyPlaceholder:
+      '例如：e:\\work\\yacut-cli\\tests\\data\\media-720p\\BigBuckBunny-720p-av.mp4',
     loadBtn: '加载',
     playTitle: '播放 / 暂停 (Space)',
     muteTitle: '静音 / 取消静音 (M)',
@@ -227,7 +228,8 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     connOffline: '切断',
     connOfflineTitle: 'プレビューサーバーから切断されました',
     emptyTitle: 'ドラフト未読込',
-    emptySubtitle: 'ローカルの <code>draft.json</code> またはメディアパスを入力するか、Agent にプレビューを開かせてください。',
+    emptySubtitle:
+      'ローカルの <code>draft.json</code> またはメディアパスを入力するか、Agent にプレビューを開かせてください。',
     emptyPlaceholder: '例：/path/to/draft.json または media.mp4',
     loadBtn: '読込',
     playTitle: '再生 / 一時停止 (Space)',
@@ -335,7 +337,8 @@ export const CJK_MESSAGES: Record<'zh-CN' | 'zh-TW' | 'ja' | 'ko', MessageBundle
     connOffline: '연결 끊김',
     connOfflineTitle: '프리뷰 서버와 연결이 끊어졌습니다',
     emptyTitle: '로드된 초안 없음',
-    emptySubtitle: '아래에 로컬 <code>draft.json</code> 또는 미디어 경로를 입력하거나 Agent에게 미리보기를 요청하세요.',
+    emptySubtitle:
+      '아래에 로컬 <code>draft.json</code> 또는 미디어 경로를 입력하거나 Agent에게 미리보기를 요청하세요.',
     emptyPlaceholder: '예: /path/to/draft.json 또는 media.mp4',
     loadBtn: '불러오기',
     playTitle: '재생 / 일시정지 (Space)',

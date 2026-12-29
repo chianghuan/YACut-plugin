@@ -196,7 +196,10 @@ export class PreviewControls {
     window.addEventListener('keydown', (ev: KeyboardEvent) => {
       if (!this.loaded) return;
       const target = ev.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
         if (target === this.volumeSlider && ev.code === 'Space') {
           ev.preventDefault();
           this.actions.onTogglePlay();
@@ -264,7 +267,8 @@ export class PreviewControls {
     this.loaded = state.loaded;
     this.playbackState = state.state;
     this.durationNs = Math.max(0, state.duration_ns || 0);
-    this.volume = typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
+    this.volume =
+      typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
     this.muted = Boolean(state.muted);
 
     if (state.loaded && state.draft_path) {

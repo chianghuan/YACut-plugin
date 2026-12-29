@@ -69,7 +69,11 @@ export function sendWsCommand(
           lastState = parsed;
           if (cmd.type === 'load') {
             // Skip unsolicited pre-load empty state if sent on connect.
-            if (parsed.loaded || parsed.error !== null || (parsed.draft_path && parsed.draft_path.length > 0)) {
+            if (
+              parsed.loaded ||
+              parsed.error !== null ||
+              (parsed.draft_path && parsed.draft_path.length > 0)
+            ) {
               finish(parsed);
             }
           } else {

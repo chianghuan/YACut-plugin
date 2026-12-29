@@ -13,20 +13,28 @@ import { PreviewControls } from './controls';
 import { ExportPopoverController } from './export_popover';
 import { HostBridge } from './host_bridge';
 import {
-  SUPPORTED_LOCALES,
   getLocale,
   isRtlLocale,
+  type Locale,
   msg,
   onLocaleChange,
+  SUPPORTED_LOCALES,
   setLocale,
-  type Locale,
 } from './i18n';
 import { PreviewSettingsController } from './preview_settings';
 import type { PreviewConnectionInfo, PreviewStateMessage } from './protocol';
-import { StickyNotesController, formatTriggerPromptForAgent } from './sticky_notes';
+import { formatTriggerPromptForAgent, StickyNotesController } from './sticky_notes';
 import { TimelinePlayheadClock } from './timeline_clock';
 import { TimelinePanelController } from './timeline_panel';
 import { PreviewWsClient } from './ws_client';
+
+function requireEl(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (!el) {
+    throw new Error(`Missing #${id}`);
+  }
+  return el;
+}
 
 function bootstrap(): void {
   const canvas = document.getElementById('preview-canvas') as HTMLCanvasElement | null;
@@ -156,8 +164,7 @@ function bootstrap(): void {
   const handleConnectionInfo = (info: PreviewConnectionInfo) => {
     if (info.draftPath) {
       agentStatus.markUpdated();
-      const alreadyLoadedSame =
-        lastState?.loaded && lastState.draft_path === info.draftPath;
+      const alreadyLoadedSame = lastState?.loaded && lastState.draft_path === info.draftPath;
       if (!alreadyLoadedSame) {
         if (wsClient.isOpen()) {
           wsClient.send({
@@ -182,14 +189,14 @@ function bootstrap(): void {
   });
 
   const stickyNotes = new StickyNotesController({
-    stageEl: document.getElementById('stage')!,
-    layerEl: document.getElementById('sticky-layer')!,
-    svgEl: document.getElementById('sticky-svg') as unknown as SVGSVGElement,
-    scrubberMarkersEl: document.getElementById('scrubber-markers')!,
-    notesToggleBtn: document.getElementById('notes-toggle-btn') as HTMLButtonElement,
-    notesDrawerEl: document.getElementById('notes-drawer')!,
-    applyNowBtn: document.getElementById('apply-now-btn') as HTMLButtonElement,
-    toastEl: document.getElementById('toast-banner')!,
+    stageEl: requireEl('stage'),
+    layerEl: requireEl('sticky-layer'),
+    svgEl: requireEl('sticky-svg') as unknown as SVGSVGElement,
+    scrubberMarkersEl: requireEl('scrubber-markers'),
+    notesToggleBtn: requireEl('notes-toggle-btn') as HTMLButtonElement,
+    notesDrawerEl: requireEl('notes-drawer'),
+    applyNowBtn: requireEl('apply-now-btn') as HTMLButtonElement,
+    toastEl: requireEl('toast-banner'),
     getVideoRectCss: () => renderer.getVideoRectCss(),
     getPlaybackContext: () => ({
       loaded: controls.isLoaded,
@@ -278,24 +285,24 @@ function bootstrap(): void {
   });
 
   const agentStatus = new AgentStatusBar({
-    barEl: document.getElementById('agent-status-bar')!,
-    textEl: document.getElementById('agent-status-text')!,
-    dismissBtn: document.getElementById('agent-status-dismiss') as HTMLButtonElement,
+    barEl: requireEl('agent-status-bar'),
+    textEl: requireEl('agent-status-text'),
+    dismissBtn: requireEl('agent-status-dismiss') as HTMLButtonElement,
     onUpdatedToast: (msg) => stickyNotes.showToast(msg),
   });
 
   const timelinePanel = new TimelinePanelController({
     clock: playheadClock,
-    footerEl: document.getElementById('controls-footer')!,
-    toggleBtn: document.getElementById('timeline-toggle-btn') as HTMLButtonElement,
+    footerEl: requireEl('controls-footer'),
+    toggleBtn: requireEl('timeline-toggle-btn') as HTMLButtonElement,
     resizeHandleEl: document.getElementById('tl-resize-handle'),
-    labelsEl: document.getElementById('tl-labels')!,
-    scrollEl: document.getElementById('tl-scroll')!,
-    contentEl: document.getElementById('tl-content')!,
-    rulerEl: document.getElementById('tl-ruler')!,
-    rulerBottomEl: document.getElementById('tl-ruler-bottom')!,
-    tracksEl: document.getElementById('tl-tracks')!,
-    playheadEl: document.getElementById('tl-playhead')!,
+    labelsEl: requireEl('tl-labels'),
+    scrollEl: requireEl('tl-scroll'),
+    contentEl: requireEl('tl-content'),
+    rulerEl: requireEl('tl-ruler'),
+    rulerBottomEl: requireEl('tl-ruler-bottom'),
+    tracksEl: requireEl('tl-tracks'),
+    playheadEl: requireEl('tl-playhead'),
     getOriginAndToken: () => wsClient.getHttpOriginAndToken(),
     onScrubBegin: () => wsClient.send({ type: 'scrub_begin' }),
     onScrubTo: (ptsNs) => wsClient.send({ type: 'scrub_to', pts_ns: ptsNs }),
@@ -310,8 +317,8 @@ function bootstrap(): void {
   });
 
   const previewSettings = new PreviewSettingsController({
-    btnEl: document.getElementById('preview-settings-btn') as HTMLButtonElement,
-    popoverEl: document.getElementById('preview-settings-popover')!,
+    btnEl: requireEl('preview-settings-btn') as HTMLButtonElement,
+    popoverEl: requireEl('preview-settings-popover'),
     onBeforeOpen: () => {
       exportPopover.close();
       canvasTools.close();
@@ -323,11 +330,11 @@ function bootstrap(): void {
   });
 
   const canvasTools = new CanvasToolsController({
-    groupEl: document.getElementById('canvas-tools-group')!,
-    ratioBtnEl: document.getElementById('canvas-ratio-btn') as HTMLButtonElement,
-    bgBtnEl: document.getElementById('canvas-bg-btn') as HTMLButtonElement,
-    coverBtnEl: document.getElementById('canvas-cover-btn') as HTMLButtonElement,
-    popoverEl: document.getElementById('canvas-tools-popover')!,
+    groupEl: requireEl('canvas-tools-group'),
+    ratioBtnEl: requireEl('canvas-ratio-btn') as HTMLButtonElement,
+    bgBtnEl: requireEl('canvas-bg-btn') as HTMLButtonElement,
+    coverBtnEl: requireEl('canvas-cover-btn') as HTMLButtonElement,
+    popoverEl: requireEl('canvas-tools-popover'),
     onBeforeOpen: () => {
       previewSettings.close();
       exportPopover.close();
@@ -336,8 +343,8 @@ function bootstrap(): void {
   });
 
   const exportPopover = new ExportPopoverController({
-    btnEl: document.getElementById('export-btn') as HTMLButtonElement,
-    popoverEl: document.getElementById('export-popover')!,
+    btnEl: requireEl('export-btn') as HTMLButtonElement,
+    popoverEl: requireEl('export-popover'),
     onBeforeOpen: () => {
       previewSettings.close();
       canvasTools.close();

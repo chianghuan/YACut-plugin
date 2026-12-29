@@ -107,13 +107,8 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
         _meta: {
           ui: {
             csp: {
-              connectDomains: [
-                `ws://127.0.0.1:${conn.port}`,
-                `http://127.0.0.1:${conn.port}`,
-              ],
-              resourceDomains: [
-                `http://127.0.0.1:${conn.port}`,
-              ],
+              connectDomains: [`ws://127.0.0.1:${conn.port}`, `http://127.0.0.1:${conn.port}`],
+              resourceDomains: [`http://127.0.0.1:${conn.port}`],
             },
             prefersBorder: false,
           },
@@ -138,7 +133,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         },
         resource_root: {
           type: 'string',
-          description: 'Optional resource root directory for resolving relative media paths in draft.json.',
+          description:
+            'Optional resource root directory for resolving relative media paths in draft.json.',
         },
       },
       additionalProperties: false,
@@ -217,7 +213,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'get_preview_connection',
         title: 'Get Preview Connection',
-        description: 'App-only tool returning the live WebSocket URL and session token for the preview daemon.',
+        description:
+          'App-only tool returning the live WebSocket URL and session token for the preview daemon.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -232,7 +229,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'load_draft',
         title: 'Load Draft',
-        description: 'App-only tool to load a draft.json or media file into the running preview daemon.',
+        description:
+          'App-only tool to load a draft.json or media file into the running preview daemon.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -278,9 +276,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const args = (request.params.arguments ?? {}) as Record<string, unknown>;
 
   if (name === 'open_preview') {
-    const draftPath = typeof args.draft_path === 'string' && args.draft_path.trim() ? args.draft_path.trim() : undefined;
+    const draftPath =
+      typeof args.draft_path === 'string' && args.draft_path.trim()
+        ? args.draft_path.trim()
+        : undefined;
     const resourceRoot =
-      typeof args.resource_root === 'string' && args.resource_root.trim() ? args.resource_root.trim() : undefined;
+      typeof args.resource_root === 'string' && args.resource_root.trim()
+        ? args.resource_root.trim()
+        : undefined;
     const mode = getHostMode();
     const hostHint =
       mode === 'workbuddy'
@@ -407,7 +410,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (name === 'load_draft') {
     const draftPath = typeof args.draft_path === 'string' ? args.draft_path.trim() : '';
     const resourceRoot =
-      typeof args.resource_root === 'string' && args.resource_root.trim() ? args.resource_root.trim() : undefined;
+      typeof args.resource_root === 'string' && args.resource_root.trim()
+        ? args.resource_root.trim()
+        : undefined;
     if (!draftPath) {
       return {
         isError: true,
@@ -420,7 +425,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: 'text',
-          text: state?.error ? `Failed to load "${draftPath}": ${state.error}` : `Loaded "${draftPath}".`,
+          text: state?.error
+            ? `Failed to load "${draftPath}": ${state.error}`
+            : `Loaded "${draftPath}".`,
         },
       ],
       structuredContent: {
@@ -453,6 +460,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  process.stderr.write(`[yacut-preview] Fatal MCP server error: ${err instanceof Error ? err.stack || err.message : String(err)}\n`);
+  process.stderr.write(
+    `[yacut-preview] Fatal MCP server error: ${err instanceof Error ? err.stack || err.message : String(err)}\n`,
+  );
   process.exit(1);
 });

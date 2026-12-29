@@ -1,14 +1,9 @@
 import { CJK_MESSAGES } from './i18n/messages_cjk';
 import { EU_MESSAGES } from './i18n/messages_eu';
 import { SEA_AR_MESSAGES } from './i18n/messages_sea_ar';
-import {
-  SUPPORTED_LOCALES,
-  type Locale,
-  type LocaleMeta,
-  type MessageBundle,
-} from './i18n/types';
+import { type Locale, type LocaleMeta, type MessageBundle, SUPPORTED_LOCALES } from './i18n/types';
 
-export { SUPPORTED_LOCALES, type Locale, type LocaleMeta, type MessageBundle };
+export { type Locale, type LocaleMeta, type MessageBundle, SUPPORTED_LOCALES };
 
 const STORAGE_KEY = 'yacut_review_deck_locale';
 

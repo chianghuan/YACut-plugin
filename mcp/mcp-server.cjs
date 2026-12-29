@@ -21227,7 +21227,11 @@ var DaemonManager = class {
           windowsHide: true
         });
       } catch (err) {
-        reject(new Error(`Failed to spawn "${bin}": ${err instanceof Error ? err.message : String(err)}`));
+        reject(
+          new Error(
+            `Failed to spawn "${bin}": ${err instanceof Error ? err.message : String(err)}`
+          )
+        );
         return;
       }
       this.child = proc;
@@ -21238,7 +21242,9 @@ var DaemonManager = class {
         settled = true;
         this.killChildImmediate();
         reject(
-          new Error(`Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim())
+          new Error(
+            `Timed out waiting for yacut preview-server handshake (${HANDSHAKE_TIMEOUT_MS}ms). ${stderrTail}`.trim()
+          )
         );
       }, HANDSHAKE_TIMEOUT_MS);
       const rl = import_node_readline.default.createInterface({ input: proc.stdout });
@@ -21381,12 +21387,20 @@ var DaemonManager = class {
   async getReviewNotes() {
     const conn = this.getCurrentConnection();
     if (!conn) return this.emptyReviewNotes();
-    return sendWsReviewNotesCommand(conn.wsUrl, { type: "get_review_notes" }, this.emptyReviewNotes());
+    return sendWsReviewNotesCommand(
+      conn.wsUrl,
+      { type: "get_review_notes" },
+      this.emptyReviewNotes()
+    );
   }
   async clearReviewNotes() {
     const conn = this.getCurrentConnection();
     if (!conn) return this.emptyReviewNotes();
-    return sendWsReviewNotesCommand(conn.wsUrl, { type: "clear_review_notes" }, this.emptyReviewNotes());
+    return sendWsReviewNotesCommand(
+      conn.wsUrl,
+      { type: "clear_review_notes" },
+      this.emptyReviewNotes()
+    );
   }
 };
 
@@ -21478,13 +21492,8 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
         _meta: {
           ui: {
             csp: {
-              connectDomains: [
-                `ws://127.0.0.1:${conn.port}`,
-                `http://127.0.0.1:${conn.port}`
-              ],
-              resourceDomains: [
-                `http://127.0.0.1:${conn.port}`
-              ]
+              connectDomains: [`ws://127.0.0.1:${conn.port}`, `http://127.0.0.1:${conn.port}`],
+              resourceDomains: [`http://127.0.0.1:${conn.port}`]
             },
             prefersBorder: false
           }
@@ -21782,7 +21791,9 @@ async function main() {
   await server.connect(transport);
 }
 main().catch((err) => {
-  process.stderr.write(`[yacut-preview] Fatal MCP server error: ${err instanceof Error ? err.stack || err.message : String(err)}
-`);
+  process.stderr.write(
+    `[yacut-preview] Fatal MCP server error: ${err instanceof Error ? err.stack || err.message : String(err)}
+`
+  );
   process.exit(1);
 });

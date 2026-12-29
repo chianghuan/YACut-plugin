@@ -171,12 +171,7 @@ const MAGIC_C = 0x43; // 'C'
 const MAGIC_F = 0x46; // 'F'
 const MAGIC_R = 0x52; // 'R'
 
-const STATE_TABLE: readonly PlaybackState[] = [
-  'stopped',
-  'playing',
-  'paused',
-  'scrubbing',
-];
+const STATE_TABLE: readonly PlaybackState[] = ['stopped', 'playing', 'paused', 'scrubbing'];
 
 export function parseBinaryFrame(buffer: ArrayBuffer): DecodedFrame | null {
   if (buffer.byteLength <= HEADER_BYTES) {

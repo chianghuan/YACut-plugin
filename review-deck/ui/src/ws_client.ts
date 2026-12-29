@@ -1,5 +1,4 @@
 import {
-  parseBinaryFrame,
   type AgentStatusMessage,
   type BrowseSavePathResultMessage,
   type ClientCommand,
@@ -7,6 +6,7 @@ import {
   type ExportCapabilitiesMessage,
   type ExportStatusMessage,
   type PreviewStateMessage,
+  parseBinaryFrame,
   type ReviewNotesMessage,
   type TimelineMessage,
 } from './protocol';
@@ -76,7 +76,11 @@ export class PreviewWsClient {
 
   public connect(wsUrl: string, token?: string): void {
     const fullUrl = buildWsUrl(wsUrl, token);
-    if (this.targetUrl === fullUrl && this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+    if (
+      this.targetUrl === fullUrl &&
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
       return;
     }
 
@@ -160,7 +164,8 @@ export class PreviewWsClient {
     socket.onclose = (ev: CloseEvent) => {
       if (this.ws !== socket) return;
       this.ws = null;
-      const reason = ev.reason || (ev.code === 1006 ? 'Server disconnected' : `Closed (${ev.code})`);
+      const reason =
+        ev.reason || (ev.code === 1006 ? 'Server disconnected' : `Closed (${ev.code})`);
       this.callbacks.onConnectionChange('disconnected', reason);
       if (!this.closedByUser) {
         this.scheduleReconnect();
@@ -171,7 +176,7 @@ export class PreviewWsClient {
   private scheduleReconnect(): void {
     if (this.closedByUser || !this.targetUrl) return;
     this.clearReconnectTimer();
-    const delayMs = Math.min(5000, 500 * Math.pow(2, Math.min(this.reconnectAttempts, 4)));
+    const delayMs = Math.min(5000, 500 * 2 ** Math.min(this.reconnectAttempts, 4));
     this.reconnectAttempts += 1;
     this.reconnectTimer = window.setTimeout(() => {
       if (!this.closedByUser && this.targetUrl) {

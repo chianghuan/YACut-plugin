@@ -2,15 +2,15 @@ import {
   CODEC_CONTAINERS,
   CODEC_OPTIONS,
   CONTAINER_DEFAULT_CODEC,
-  FORMAT_OPTIONS,
-  PRESETS,
   copyTextToClipboard,
+  type ExportStartPayload,
   escapeAttr,
   escapeHtml,
+  FORMAT_OPTIONS,
   formatElapsedMs,
-  replaceExtension,
-  type ExportStartPayload,
+  PRESETS,
   type PresetOption,
+  replaceExtension,
 } from './export_catalog';
 import { getLocale, msg } from './i18n';
 import { getPresetDisplayName } from './i18n/preset_labels';
@@ -179,7 +179,9 @@ export class ExportPopoverController {
       '<path d="M2.5 10.5v2.25A1.25 1.25 0 0 0 3.75 14h8.5a1.25 1.25 0 0 0 1.25-1.25V10.5"/>' +
       '</svg>';
     const label = isRunning
-      ? m.exportBtnProgress(Math.min(100, Math.max(0, Math.round((this.status.progress || 0) * 100))))
+      ? m.exportBtnProgress(
+          Math.min(100, Math.max(0, Math.round((this.status.progress || 0) * 100))),
+        )
       : m.exportBtn;
     this.deps.btnEl.innerHTML = `${exportIcon}<span>${escapeHtml(label)}</span>`;
   }
@@ -225,17 +227,18 @@ export class ExportPopoverController {
         }
       }
     }
-    const pathBlock = paths.length > 0
-      ? `<div class="export-path-list">${paths
-          .map(
-            (p) => `
+    const pathBlock =
+      paths.length > 0
+        ? `<div class="export-path-list">${paths
+            .map(
+              (p) => `
           <div class="export-path-item">
             <span class="export-output-path" title="${escapeAttr(p)}">${escapeHtml(p)}</span>
             <button type="button" class="export-copy-btn" data-copy-path="${escapeAttr(p)}">${escapeHtml(m.exportCopyPath)}</button>
           </div>`,
-          )
-          .join('')}</div>`
-      : '';
+            )
+            .join('')}</div>`
+        : '';
 
     return `
       <div class="export-progress-box">

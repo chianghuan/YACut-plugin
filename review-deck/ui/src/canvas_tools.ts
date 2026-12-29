@@ -1,5 +1,5 @@
 import { getLocale, msg } from './i18n';
-import { RATIO_KEYS, getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
+import { getCanvasToolsCopy, RATIO_KEYS } from './i18n/canvas_tools_i18n';
 import type { PreviewStateMessage } from './protocol';
 
 export interface CanvasToolsDeps {

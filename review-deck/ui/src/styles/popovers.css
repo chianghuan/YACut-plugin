@@ -20,11 +20,13 @@
   font-size: 11px;
   border-radius: 5px;
   white-space: nowrap;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .preview-settings-btn:hover,
-.preview-settings-btn[aria-expanded='true'] {
+.preview-settings-btn[aria-expanded="true"] {
   border-color: var(--accent);
   background: var(--bg-primary);
 }
@@ -45,8 +47,13 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: filter 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+  box-shadow:
+    0 1px 4px rgba(37, 99, 235, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    filter 120ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease;
 }
 
 .export-btn .btn-icon {
@@ -55,7 +62,9 @@
 
 .export-btn:hover:not(:disabled) {
   filter: brightness(1.08);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 2px 8px rgba(37, 99, 235, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .export-btn:disabled {
@@ -107,7 +116,9 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .canvas-tool-btn:hover,
@@ -253,7 +264,10 @@
   font-family: inherit;
   font-size: 11px;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .pill-btn:hover:not(:disabled) {

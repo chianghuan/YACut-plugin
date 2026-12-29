@@ -2,9 +2,8 @@ import { getLocale, msg } from './i18n';
 import { getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
 import type { TimelineMessage } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
-import { TimelinePlayheadClock } from './timeline_clock';
+import type { TimelinePlayheadClock } from './timeline_clock';
 import {
-  TIMELINE_PAD_X,
   buildTracksDom,
   extractTimelineTarget,
   findTimelineTargetElement,
@@ -14,6 +13,7 @@ import {
   renderTrackLabels,
   renderTrackNotePins,
   repositionTracksInPlace,
+  TIMELINE_PAD_X,
   updateStickyClipOverlays,
 } from './timeline_dom';
 import { TimelineThumbnailStripRenderer } from './timeline_thumbs';
@@ -197,9 +197,9 @@ export class TimelinePanelController {
   }
 
   private syncEditingNoteHighlight(): void {
-    this.deps.contentEl
-      .querySelectorAll('.is-note-editing')
-      .forEach((el) => el.classList.remove('is-note-editing'));
+    for (const el of this.deps.contentEl.querySelectorAll('.is-note-editing')) {
+      el.classList.remove('is-note-editing');
+    }
     if (!this.editingNoteId) return;
     const escapedId = CSS.escape(this.editingNoteId);
     this.deps.rulerEl
@@ -211,9 +211,9 @@ export class TimelinePanelController {
   }
 
   public highlightNote(note: ReviewStickyNote | null): void {
-    this.deps.contentEl
-      .querySelectorAll('.is-note-hovered')
-      .forEach((el) => el.classList.remove('is-note-hovered'));
+    for (const el of this.deps.contentEl.querySelectorAll('.is-note-hovered')) {
+      el.classList.remove('is-note-hovered');
+    }
     if (!note) return;
 
     const escapedId = CSS.escape(note.id);
@@ -508,7 +508,8 @@ export class TimelinePanelController {
 
     const anchorX =
       typeof anchorViewportX === 'number' ? anchorViewportX : this.deps.scrollEl.clientWidth * 0.5;
-    const anchorTimeSec = Math.max(0, this.deps.scrollEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
+    const anchorTimeSec =
+      Math.max(0, this.deps.scrollEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
 
     this.pxPerSec = nextPps;
     this.syncLayout(false);
@@ -522,10 +523,7 @@ export class TimelinePanelController {
   private clientXToPtsNs(clientX: number): number {
     const rect = this.deps.contentEl.getBoundingClientRect();
     const localX = Math.max(0, clientX - rect.left - TIMELINE_PAD_X);
-    const ms = Math.max(
-      0,
-      Math.min(this.clock.currentDurationMs, (localX / this.pxPerSec) * 1000),
-    );
+    const ms = Math.max(0, Math.min(this.clock.currentDurationMs, (localX / this.pxPerSec) * 1000));
     return Math.round(ms * 1_000_000);
   }
 

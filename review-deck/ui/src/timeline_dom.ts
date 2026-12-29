@@ -2,7 +2,9 @@ import { msg } from './i18n';
 import type { TimelineClipItem, TimelineMessage, TimelineTrackItem } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 
-const RULER_STEPS_MS = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000];
+const RULER_STEPS_MS = [
+  50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
+];
 export const TIMELINE_PAD_X = 8;
 
 export function msToPx(ms: number, pxPerSec: number): number {
@@ -272,7 +274,9 @@ export function renderTrackNotePins(params: {
   onClickNote: (note: ReviewStickyNote) => void;
 }): void {
   const { tracksEl, notes, pxPerSec, onHoverNote, onClickNote } = params;
-  tracksEl.querySelectorAll('.tl-note-pin').forEach((el) => el.remove());
+  for (const el of tracksEl.querySelectorAll('.tl-note-pin')) {
+    el.remove();
+  }
 
   notes.forEach((note, idx) => {
     if (note.shape !== 'timeline' || !note.target?.trackId) return;
