@@ -113,6 +113,9 @@ function bootstrap(): void {
     onReviewNotes: (msg) => {
       stickyNotes.syncNotesFromServer(msg.notes);
       timelinePanel.setReviewNotes(stickyNotes.getNotes());
+      if (msg.notes.length === 0 && agentStatus.isActive()) {
+        agentStatus.reset();
+      }
     },
     onTimeline: (msg) => {
       timelinePanel.setTimeline(msg);
