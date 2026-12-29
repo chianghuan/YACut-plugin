@@ -202,8 +202,8 @@ export function renderNotesDrawer(params: {
   header.innerHTML = `
     <span>${m.notesHeader(notes.length)}</span>
     <div style="display:flex;align-items:center;gap:6px;">
-      <button type="button" class="sticky-btn" data-action="cancel-clear" hidden>${m.cancel}</button>
       <button type="button" class="sticky-btn sticky-btn-danger" data-action="clear-all">${m.clearAll}</button>
+      <button type="button" class="sticky-btn" data-action="cancel-clear" hidden>${m.cancel}</button>
       <button type="button" class="sticky-close-btn" data-action="close-drawer" aria-label="${m.close}">×</button>
     </div>
   `;
