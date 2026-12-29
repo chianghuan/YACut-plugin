@@ -3,10 +3,12 @@ import type { TimelineMessage } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 import { TimelinePlayheadClock } from './timeline_clock';
 import {
+  TIMELINE_PAD_X,
   buildTracksDom,
   extractTimelineTarget,
   findTimelineTargetElement,
   msToPx,
+  msToX,
   renderTimelineRulers,
   renderTrackLabels,
   renderTrackNotePins,
@@ -326,7 +328,7 @@ export class TimelinePanelController {
         if (ev.deltaY !== 0) {
           ev.preventDefault();
           const rect = this.deps.scrollEl.getBoundingClientRect();
-          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, Math.max(0, ev.clientX - rect.left - 6));
+          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - rect.left);
         }
       },
       { passive: false },
@@ -427,7 +429,7 @@ export class TimelinePanelController {
   }
 
   private minPxPerSec(): number {
-    const viewW = Math.max(160, this.deps.scrollEl.clientWidth);
+    const viewW = Math.max(160, this.deps.scrollEl.clientWidth - TIMELINE_PAD_X * 2);
     const durSec = Math.max(0.5, this.clock.currentDurationMs / 1000);
     return Math.max(4, viewW / durSec);
   }
@@ -451,20 +453,20 @@ export class TimelinePanelController {
 
     const anchorX =
       typeof anchorViewportX === 'number' ? anchorViewportX : this.deps.scrollEl.clientWidth * 0.5;
-    const anchorTimeSec = (this.deps.scrollEl.scrollLeft + anchorX) / oldPps;
+    const anchorTimeSec = Math.max(0, this.deps.scrollEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
 
     this.pxPerSec = nextPps;
     this.syncLayout(false);
     this.deps.scrollEl.scrollLeft = enteringFit
       ? 0
-      : Math.max(0, anchorTimeSec * nextPps - anchorX);
+      : Math.max(0, TIMELINE_PAD_X + anchorTimeSec * nextPps - anchorX);
     this.renderRulers();
     updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
   }
 
   private clientXToPtsNs(clientX: number): number {
     const rect = this.deps.contentEl.getBoundingClientRect();
-    const localX = Math.max(0, clientX - rect.left);
+    const localX = Math.max(0, clientX - rect.left - TIMELINE_PAD_X);
     const ms = Math.max(
       0,
       Math.min(this.clock.currentDurationMs, (localX / this.pxPerSec) * 1000),
@@ -474,7 +476,7 @@ export class TimelinePanelController {
 
   private updatePlayheadPosition(): void {
     if (!this.expanded || this.clock.currentDurationMs <= 0) return;
-    const x = msToPx(this.clock.currentPtsNs / 1_000_000, this.pxPerSec);
+    const x = msToX(this.clock.currentPtsNs / 1_000_000, this.pxPerSec);
     this.deps.playheadEl.style.transform = `translateX(${x.toFixed(2)}px)`;
   }
 
@@ -487,7 +489,7 @@ export class TimelinePanelController {
       this.deps.scrollEl.style.overflowX = 'auto';
       const totalW = Math.max(
         this.deps.scrollEl.clientWidth,
-        Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + 20,
+        Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + TIMELINE_PAD_X * 2 + 12,
       );
       this.deps.contentEl.style.width = `${totalW}px`;
     }

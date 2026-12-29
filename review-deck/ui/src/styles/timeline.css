@@ -225,7 +225,6 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  padding-left: 6px;
   overflow-x: hidden;
   overflow-y: hidden;
   background: var(--bg-primary);

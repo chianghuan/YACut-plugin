@@ -3,9 +3,14 @@ import type { TimelineClipItem, TimelineMessage, TimelineTrackItem } from './pro
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 
 const RULER_STEPS_MS = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000];
+export const TIMELINE_PAD_X = 8;
 
 export function msToPx(ms: number, pxPerSec: number): number {
   return (ms / 1000) * pxPerSec;
+}
+
+export function msToX(ms: number, pxPerSec: number): number {
+  return TIMELINE_PAD_X + msToPx(ms, pxPerSec);
 }
 
 function pickRulerStepMs(pxPerSec: number): { majorMs: number; subDivs: number } {
@@ -106,8 +111,11 @@ export function renderTimelineRulers(params: {
 
   const scrollLeft = scrollEl.scrollLeft;
   const viewW = Math.max(200, scrollEl.clientWidth);
-  const minVisibleMs = Math.max(0, ((scrollLeft - 100) / pxPerSec) * 1000);
-  const maxVisibleMs = Math.min(durationMs, ((scrollLeft + viewW + 100) / pxPerSec) * 1000);
+  const minVisibleMs = Math.max(0, ((scrollLeft - TIMELINE_PAD_X - 100) / pxPerSec) * 1000);
+  const maxVisibleMs = Math.min(
+    durationMs,
+    ((scrollLeft - TIMELINE_PAD_X + viewW + 100) / pxPerSec) * 1000,
+  );
   const firstIdx = Math.max(0, Math.floor(minVisibleMs / stepMs));
   const lastIdx = Math.ceil(maxVisibleMs / stepMs);
 
@@ -116,7 +124,7 @@ export function renderTimelineRulers(params: {
   for (let i = firstIdx; i <= lastIdx; i += 1) {
     const t = i * stepMs;
     if (t > durationMs + stepMs * 0.5) break;
-    const x = msToPx(t, pxPerSec);
+    const x = msToX(t, pxPerSec);
     const isMajor = i % subDivs === 0;
     const tick = document.createElement('div');
     tick.className = isMajor ? 'tl-tick tl-tick-major' : 'tl-tick tl-tick-minor';
@@ -142,7 +150,7 @@ export function renderTimelineRulers(params: {
     dot.type = 'button';
     dot.className = 'tl-note-dot';
     dot.dataset.noteId = note.id;
-    dot.style.left = `${msToPx(ms, pxPerSec).toFixed(1)}px`;
+    dot.style.left = `${msToX(ms, pxPerSec).toFixed(1)}px`;
     dot.title = `#${idx + 1} ${note.timecode}: ${note.text}`;
     dot.addEventListener('mouseenter', () => onHoverNote(note));
     dot.addEventListener('mouseleave', () => onHoverNote(null));
@@ -162,7 +170,7 @@ function createClipEl(
   clip: TimelineClipItem,
   pxPerSec: number,
 ): HTMLElement {
-  const leftPx = msToPx(clip.start_ms, pxPerSec);
+  const leftPx = msToX(clip.start_ms, pxPerSec);
   const widthPx = Math.max(8, msToPx(clip.end_ms - clip.start_ms, pxPerSec));
 
   const el = document.createElement('div');
@@ -246,7 +254,7 @@ export function buildTracksDom(
       badge.dataset.trackId = track.id;
       badge.dataset.transitionId = tr.id;
       badge.dataset.label = tr.label;
-      badge.style.left = `${msToPx(seamMs, pxPerSec).toFixed(1)}px`;
+      badge.style.left = `${msToX(seamMs, pxPerSec).toFixed(1)}px`;
       badge.title = msg().clickToNoteTr(tr.label, tr.duration_ms);
       lane.appendChild(badge);
     }
@@ -279,7 +287,7 @@ export function renderTrackNotePins(params: {
     pin.dataset.noteId = note.id;
     pin.dataset.ptsMs = String(ptsMs);
     pin.textContent = String(idx + 1);
-    pin.style.left = `${msToPx(ptsMs, pxPerSec).toFixed(1)}px`;
+    pin.style.left = `${msToX(ptsMs, pxPerSec).toFixed(1)}px`;
     pin.title = `#${idx + 1} [${note.timecode}] ${note.target.label}: ${note.text}`;
     pin.addEventListener('mouseenter', () => onHoverNote(note));
     pin.addEventListener('mouseleave', () => onHoverNote(null));
@@ -295,16 +303,16 @@ export function repositionTracksInPlace(tracksEl: HTMLElement, pxPerSec: number)
   tracksEl.querySelectorAll<HTMLElement>('.tl-clip').forEach((el) => {
     const startMs = Number(el.dataset.startMs ?? '0');
     const endMs = Number(el.dataset.endMs ?? '0');
-    el.style.left = `${msToPx(startMs, pxPerSec).toFixed(1)}px`;
+    el.style.left = `${msToX(startMs, pxPerSec).toFixed(1)}px`;
     el.style.width = `${Math.max(8, msToPx(endMs - startMs, pxPerSec)).toFixed(1)}px`;
   });
   tracksEl.querySelectorAll<HTMLElement>('.tl-transition').forEach((el) => {
     const seamMs = Number(el.dataset.seamMs ?? '0');
-    el.style.left = `${msToPx(seamMs, pxPerSec).toFixed(1)}px`;
+    el.style.left = `${msToX(seamMs, pxPerSec).toFixed(1)}px`;
   });
   tracksEl.querySelectorAll<HTMLElement>('.tl-note-pin').forEach((el) => {
     const ptsMs = Number(el.dataset.ptsMs ?? '0');
-    el.style.left = `${msToPx(ptsMs, pxPerSec).toFixed(1)}px`;
+    el.style.left = `${msToX(ptsMs, pxPerSec).toFixed(1)}px`;
   });
 }
 
@@ -317,13 +325,13 @@ export function updateStickyClipOverlays(
   scrollLeft: number,
   pxPerSec: number,
 ): void {
-  const effectiveScroll = Math.max(0, scrollLeft);
+  const effectiveScroll = Math.max(0, scrollLeft) + TIMELINE_PAD_X;
   tracksEl.querySelectorAll<HTMLElement>('.tl-clip').forEach((clipEl) => {
     const overlay = clipEl.querySelector<HTMLElement>('.tl-clip-overlay');
     if (!overlay) return;
     const startMs = Number(clipEl.dataset.startMs ?? '0');
     const endMs = Number(clipEl.dataset.endMs ?? '0');
-    const clipLeft = msToPx(startMs, pxPerSec);
+    const clipLeft = msToX(startMs, pxPerSec);
     const clipWidth = Math.max(8, msToPx(endMs - startMs, pxPerSec));
     const hiddenLeft = effectiveScroll - clipLeft;
 
