@@ -56,6 +56,13 @@ export interface BrowseSavePathResultMessage {
   path: string;
 }
 
+export interface DraftJsonMessage {
+  type: 'draft_json';
+  draft_path: string;
+  content: string;
+  error: string | null;
+}
+
 export interface CapabilityEntry {
   supported: boolean;
   reason: string;
@@ -163,6 +170,7 @@ export type ClientCommand =
     }
   | { type: 'cancel_export' }
   | { type: 'browse_save_path'; default_path?: string; format?: string }
+  | { type: 'get_draft_json' }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

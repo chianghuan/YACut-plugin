@@ -40,7 +40,7 @@
             </svg>
             <span class="brand">YACut Review Deck</span>
           </span>
-          <span id="draft-badge" class="draft-badge" title="No draft loaded">No draft</span>
+          <button id="draft-badge" class="draft-badge" type="button" disabled aria-expanded="false" title="No draft loaded">No draft</button>
           <span id="conn-status" class="conn-status" data-state="connecting" title="Connecting to preview server">
             <span class="conn-dot"></span>
             <span id="conn-label" class="conn-label">Connecting</span>
@@ -184,6 +184,7 @@
           </div>
         </div>
       </footer>
+      <div id="draft-viewer-modal" class="draft-viewer-modal" role="dialog" aria-modal="true" hidden></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

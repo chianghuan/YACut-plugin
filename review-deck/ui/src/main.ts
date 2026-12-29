@@ -6,10 +6,12 @@ import './styles/sticky_notes.css';
 import './styles/overlays.css';
 import './styles/popovers.css';
 import './styles/export_popover.css';
+import './styles/draft_viewer.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import { CanvasToolsController } from './canvas_tools';
 import { PreviewControls } from './controls';
+import { DraftViewerModal } from './draft_viewer';
 import { ExportPopoverController } from './export_popover';
 import { HostBridge } from './host_bridge';
 import {
@@ -88,6 +90,7 @@ function bootstrap(): void {
       previewSettings.applyState(state);
       canvasTools.applyState(state);
       exportPopover.setLoaded(state.loaded);
+      draftViewer.setLoaded(state.loaded, state.draft_path);
       timelinePanel.setLoaded(state.loaded);
       stickyNotes.syncTimeline();
       if (!state.loaded) {
@@ -132,6 +135,9 @@ function bootstrap(): void {
     },
     onBrowseSavePathResult: (res) => {
       exportPopover.applyBrowseSavePathResult(res.path, res.cancelled);
+    },
+    onDraftJson: (res) => {
+      draftViewer.applyDraftJson(res);
     },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
@@ -240,6 +246,10 @@ function bootstrap(): void {
       }
       if (exportPopover.isOpen) {
         exportPopover.close();
+        dismissed = true;
+      }
+      if (draftViewer.isOpen) {
+        draftViewer.close();
         dismissed = true;
       }
       return dismissed;
@@ -361,6 +371,20 @@ function bootstrap(): void {
     },
   });
 
+  const draftViewer = new DraftViewerModal({
+    triggerBtn: requireEl('draft-badge') as HTMLButtonElement,
+    modalEl: requireEl('draft-viewer-modal'),
+    onBeforeOpen: () => {
+      previewSettings.close();
+      canvasTools.close();
+      exportPopover.close();
+      stickyNotes.closeDrawer();
+    },
+    onRequestDraftJson: () => {
+      wsClient.send({ type: 'get_draft_json' });
+    },
+  });
+
   const langSelect = document.getElementById('lang-select') as HTMLSelectElement | null;
   if (langSelect) {
     langSelect.innerHTML = SUPPORTED_LOCALES.map(
@@ -392,6 +416,7 @@ function bootstrap(): void {
     previewSettings.refreshLocale();
     canvasTools.refreshLocale();
     exportPopover.refreshLocale();
+    draftViewer.refreshLocale();
     stickyNotes.refreshLocale();
     agentStatus.refreshLocale();
     timelinePanel.refreshLocale();

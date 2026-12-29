@@ -3,6 +3,7 @@ import {
   type BrowseSavePathResultMessage,
   type ClientCommand,
   type DecodedFrame,
+  type DraftJsonMessage,
   type ExportCapabilitiesMessage,
   type ExportStatusMessage,
   type PreviewStateMessage,
@@ -21,6 +22,7 @@ export interface PreviewWsCallbacks {
   onExportStatus?: (msg: ExportStatusMessage) => void;
   onExportCapabilities?: (msg: ExportCapabilitiesMessage) => void;
   onBrowseSavePathResult?: (msg: BrowseSavePathResultMessage) => void;
+  onDraftJson?: (msg: DraftJsonMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -134,7 +136,8 @@ export class PreviewWsClient {
             | AgentStatusMessage
             | ExportStatusMessage
             | ExportCapabilitiesMessage
-            | BrowseSavePathResultMessage;
+            | BrowseSavePathResultMessage
+            | DraftJsonMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
           } else if (parsed && parsed.type === 'review_notes') {
@@ -149,6 +152,8 @@ export class PreviewWsClient {
             this.callbacks.onExportCapabilities?.(parsed);
           } else if (parsed && parsed.type === 'browse_save_path_result') {
             this.callbacks.onBrowseSavePathResult?.(parsed);
+          } else if (parsed && parsed.type === 'draft_json') {
+            this.callbacks.onDraftJson?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.

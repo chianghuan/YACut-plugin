@@ -142,4 +142,10 @@ export interface MessageBundle {
   codecAlphaProres: string;
   srcFps: string;
   nativeSize: string;
+  draftViewerTitle: string;
+  draftReadOnlyTag: string;
+  draftCopyJson: string;
+  draftLoading: string;
+  draftLoadFailed: (err: string) => string;
+  draftBadgeClickHint: string;
 }

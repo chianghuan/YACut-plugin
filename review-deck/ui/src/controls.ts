@@ -39,7 +39,8 @@ function basename(filePath: string): string {
 export class PreviewControls {
   private readonly actions: ControlActions;
 
-  private readonly draftBadge: HTMLElement;
+  private readonly draftBadge: HTMLButtonElement;
+  private lastDraftPath = '';
   private readonly connStatus: HTMLElement;
   private readonly connLabel: HTMLElement;
   private readonly errorBanner: HTMLElement;
@@ -77,7 +78,7 @@ export class PreviewControls {
   constructor(actions: ControlActions) {
     this.actions = actions;
 
-    this.draftBadge = this.mustEl('draft-badge');
+    this.draftBadge = this.mustEl('draft-badge') as HTMLButtonElement;
     this.connStatus = this.mustEl('conn-status');
     this.connLabel = this.mustEl('conn-label');
     this.errorBanner = this.mustEl('error-banner');
@@ -272,11 +273,11 @@ export class PreviewControls {
     this.muted = Boolean(state.muted);
 
     if (state.loaded && state.draft_path) {
-      this.draftBadge.textContent = basename(state.draft_path);
-      this.draftBadge.title = state.draft_path;
+      this.lastDraftPath = state.draft_path;
+      this.renderDraftBadge();
     } else {
-      this.draftBadge.textContent = msg().noDraft;
-      this.draftBadge.title = msg().noDraftTitle;
+      this.lastDraftPath = '';
+      this.renderDraftBadge();
     }
 
     this.emptyState.hidden = state.loaded;
@@ -316,15 +317,35 @@ export class PreviewControls {
 
   public refreshLocale(): void {
     const m = msg();
-    if (!this.loaded) {
-      this.draftBadge.textContent = m.noDraft;
-      this.draftBadge.title = m.noDraftTitle;
-    }
+    this.renderDraftBadge();
     this.playBtn.title = m.playTitle;
     this.muteBtn.title = m.muteTitle;
     this.errorDismiss.title = m.close;
     this.errorDismiss.setAttribute('aria-label', m.close);
     this.setConnectionStatus(this.lastConnStatus, this.lastConnDetail);
+  }
+
+  private renderDraftBadge(): void {
+    const m = msg();
+    if (this.loaded && this.lastDraftPath) {
+      this.draftBadge.disabled = false;
+      this.draftBadge.classList.add('is-clickable');
+      const icon =
+        '<svg class="draft-badge-icon" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M5.5 3.25C4.2 3.25 3.75 4 3.75 5.25v1.3c0 .75-.45 1.25-1.25 1.45.8.2 1.25.7 1.25 1.45v1.3c0 1.25.45 2 1.75 2"/>' +
+        '<path d="M10.5 3.25c1.3 0 1.75.75 1.75 2v1.3c0 .75.45 1.25 1.25 1.45-.8.2-1.25.7-1.25 1.45v1.3c0 1.25-.45 2-1.75 2"/>' +
+        '</svg>';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = basename(this.lastDraftPath);
+      this.draftBadge.innerHTML = icon;
+      this.draftBadge.appendChild(nameSpan);
+      this.draftBadge.title = `${this.lastDraftPath} — ${m.draftBadgeClickHint}`;
+    } else {
+      this.draftBadge.disabled = true;
+      this.draftBadge.classList.remove('is-clickable');
+      this.draftBadge.textContent = m.noDraft;
+      this.draftBadge.title = m.noDraftTitle;
+    }
   }
 
   public get isLoaded(): boolean {
