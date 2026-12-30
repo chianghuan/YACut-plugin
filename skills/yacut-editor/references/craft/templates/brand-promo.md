@@ -41,7 +41,7 @@ Best for product launches, SaaS/app demos, hardware showcases, commercials, and 
 ---
 
 ## 4. Cut Grammar & Transitions
-- **Precision Hard Cuts & Action Cuts**: Cut cleanly on product reveals, UI interactions, and musical downbeats.
+- **Precision Hard Cuts & Beat-Anchored Reveals**: Analyze the BGM track upfront for **BPM, beat timestamps, and energy drops**, then anchor product reveals, pillar switches, and climax UI interactions cleanly to measured musical downbeats and drops rather than guessing intervals.
 - **Brand-Cohesive `.yafx` Transitions**: Select or dynamically author a `.yafx` transition (`300–500 ms`) motivated by the brand's visual language—such as a smooth optical dissolve (`cross_dissolve.yafx`), a clean geometric/directional shutter wipe aligned with product lines, or a subtle light-bloom reveal tinted with the brand palette. Keep a unified transition style across the promo rather than mixing 4 unrelated transition families.
 - **Color Consistency**: Normalize shot-to-shot exposure and white balance per clip (with proper Log/HDR conversion), then apply **one unified adjustment layer** for the shared brand look/grade rather than duplicating filter stacks on every clip.
 
@@ -50,7 +50,7 @@ Best for product launches, SaaS/app demos, hardware showcases, commercials, and 
 ## 5. Audio & Sound Design
 - **Voiceover + Music Balance**:
   - Crisp, confident voiceover (`-14 LUFS` target) with clean `40–80 ms` breath spacing and `20 ms` micro-fades.
-  - Modern, cohesive BGM ducked cleanly to **`-24` to `-28 dB`** under voiceover (bridging pauses `< 0.8 s` without pumping), lifting to **`-14` to `-16 dB`** during visual reveals and the final end card.
+  - Modern, cohesive BGM ducked cleanly to **`-24` to `-28 dB`** under voiceover (bridging pauses `< 0.8 s` without pumping), lifting to **`-14` to `-16 dB`** during visual reveals and the final end card. Verify draft-level audio mix balance (VO vs. BGM headroom, LRA, and zero unintended mid-timeline silent gaps) before delivery.
 - **Tactile Micro-SFX**: Subtle, high-taste sound design at `-18` to `-24 dB`—start gentle low-pass swells/whooshes **`~150 ms` ahead** of hero motion peaks, and land soft UI clicks/ticks at **`+0–50 ms`** of button/state changes. Never use loud, cheesy stock-explosion or cartoon boing effects.
 
 ---

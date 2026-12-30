@@ -69,8 +69,10 @@ Screen all assets with cheap text/audio signals **first** so 10–50 clip projec
    ```bash
    yacut probe media/clip.mp4 --json
    yacut audio analyze media/clip.mp4 --silence-db -40 --min-silence-ms 300 --json
+   yacut audio analyze media/bgm.m4a --beats --json   # music/rhythm-driven edits
    ```
    - Inspect display dimensions, `rotation_cw`, rational FPS, duration, color transfer/primaries (SDR vs. Log/HDR), `integrated_lufs`, and silence/speech windows. Immediately drop `< 1.5 s` pocket misfires.
+   - For beat-synced / music-driven edits, pass `--beats --json` on the BGM track to obtain `estimated_bpm`, `bpm_confidence`, `beat_timestamps_ms`, and `energy_drops_ms` so cuts and climax transitions lock to real musical beats/drops instead of guessed intervals.
 
 2. **L1 Word-Level Speech & Subtitle Acquisition (External First → Multimodal LLM Audio)**:
    Whenever speech content drives cutting or subtitling (**do NOT look for local third-party `whisper` CLIs**):
@@ -133,16 +135,26 @@ yacut validate draft.json --resource-root . --workflow sdr_rec709 --preset youtu
 
 - Fix every `error` diagnostic (and actionable `warning`s) in `data.issues` via its RFC 6901 JSON Pointer `path` until `ok: true` (exit code `0`).
 
-### Step 6 — Representative Composition Self-Check
+### Step 6 — Representative Composition & Audio Self-Check
 
-YACut's deterministic render graph guarantees frame-accurate cut and transition continuity—do **not** poll before/mid/after transition boundary frames. Render **at most 1 overview contact sheet** (`3x3`, JPEG) plus **`1–3` representative content frames** (`--at <ms>`, PNG — e.g., hook title, mixed-aspect/zoomed shot, densest 2-line caption):
+YACut's deterministic render graph guarantees frame-accurate cut and transition continuity—do **not** poll before/mid/after transition boundary frames. Prefer **targeted contact sheets** (`--contact-sheet <C>x<R>` combined with `--at <t1,t2,...>` or `--range <start:end:step>`) to pack `1–4` key timestamps into one image and save VLM tokens, and use targeted visual/audio diagnostics only when needed:
 
 ```bash
+# Targeted multi-timestamp contact sheet (overview or key moments in 1 image)
 yacut inspect-video draft.json --resource-root . -o work/preview_sheet.jpg --contact-sheet 3x3 --format jpg --json
-yacut inspect-video draft.json --resource-root . --at 1500 -o work/check_1500ms.png --format png --json
+yacut inspect-video draft.json --resource-root . --at 500,1500,3000 -o work/key_moments.png --contact-sheet 3x1 --format png --json
+
+# On-demand visual diagnostics (use only when diagnosing a specific issue)
+yacut inspect-video draft.json --resource-root . --at 1500 --show-bounds -o work/bounds_1500.png --json       # OBB overlay + exact normalized coords
+yacut inspect-video draft.json --resource-root . --at 1500 --crop 0.1,0.7,0.8,0.25 -o work/crop_sub.png --json # zoom into small text/UI
+yacut inspect-video draft.json --resource-root . --onion 500:1200:5 -o work/motion_trail.png --json            # motion/easing trajectory (2..32 frames)
+
+# Draft-level audio mix verification (LUFS/LRA, unexpected silent gaps, waveform PNG, per-track balance)
+yacut audio analyze draft.json --resource-root . --waveform work/mix_waveform.png --json
+yacut audio at draft.json --resource-root . --at 1500,3000 --window-ms 100 --json
 ```
 
-Verify against [references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md) (Section 6 Veto Checklist: `scale <= 1.8x` subject clarity, `>= 4.5:1` text contrast, zero face/UI/safe-zone collision, proper Log/HDR color). Fix any failing L1 `params` and re-check only the affected timestamp.
+Verify against [references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md) (Section 6 Veto Checklist: `scale <= 1.8x` subject clarity, `>= 4.5:1` text contrast, zero face/UI/safe-zone collision, proper Log/HDR color, plus `audio analyze` `unexpected_silent_ranges` / `lra_lu` and `audio at` `clipping_risk` / `silent_gap` / dialogue-vs-BGM `track_rms_db`). Fix any failing L1 `params` and re-check only the affected timestamp.
 
 ### Step 7 — YACut Review Deck Delivery *(Default Stopping Point — Do NOT Auto-Export)*
 

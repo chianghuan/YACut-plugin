@@ -44,7 +44,7 @@ Vertical reels frequently receive `16:9` or `2.35:1` source clips. **Never force
 ---
 
 ## 5. Audio & Mixing Discipline
-- **Music Track Drives the Cut**: Start the BGM at a strong phrase or pre-drop build-up (trim dead 10-second musical intros).
+- **Music Track Drives the Cut (Analyze Beats & Drops First)**: Analyze the BGM track upfront for **BPM, beat timestamps, and energy drops**; start the BGM at a strong phrase or pre-drop build-up (trim dead 10-second musical intros) and anchor the Hook exit, Build-Up span, and Beat-Drop cuts directly to measured beats/drops rather than guessing fixed intervals.
 - **Camera Audio Hygiene**: Mute noisy/windy B-roll camera audio (`has_audio: false`). Keep selective diegetic sound moments (e.g., engine rev, waves, applause, espresso pour) blended at `-14` to `-20 dB` with `100 ms` fades for tactile realism.
 - **Outro Tail**: Fade BGM out cleanly over `800–1500 ms` on a natural bar ending.
 
@@ -68,7 +68,7 @@ Vertical reels frequently receive `16:9` or `2.35:1` source clips. **Never force
 
 ## 8. Elastic Phase Skeleton & Event Checkpoints
 
-Derive `[start, end) ms` timestamps from **the chosen music track's actual beat/drop timestamps (`audio analyze`) and curated Hero clip count**—never hardcode a drop at an arbitrary second:
+Derive `[start, end) ms` timestamps from **the chosen music track's measured BPM, beat timestamps, and energy drops (`audio analyze`) plus curated Hero clip count**—never hardcode a drop at an arbitrary second:
 
 | Phase / Slot & Cardinality | Shot Rhythm | Duration Driver | Framing, Audio & Effect Grammar |
 |---|---|---|---|

@@ -1,14 +1,17 @@
 # Recipe 3 — Beat-Synced Montage with `.yafx` Transition, Screen Flare & Time-Stretch
 
+**Pre-Edit Beat & Drop Scan**:
+Run `yacut audio analyze media/track.m4a --beats --json` first to extract `estimated_bpm`, `beat_timestamps_ms`, and `energy_drops_ms`, then snap cut points (`c1` → `c2`), transition centers (`tr-burn`), and flare peaks (`flare-1`) to the measured beat/drop timestamps (e.g., `3000 ms` drop below).
+
 **Edit Script**:
 - **Deliverable**: `1920x1080` SDR, `--workflow sdr_rec709`, `--preset youtube_1080p_sdr`, total `6000 ms`.
 - **Shots**:
   - `c1`: `0..3000 ms` ← `shot_a` (`in: 1000`, `has_audio: false`)
   - `c2`: `3000..6000 ms` ← `shot_b` (`in: 1500`, `has_audio: false`, `speed: 1.25`)
-  - Transition `tr-burn` (`600 ms`, `layout: "handle"`, `overflow: "freeze_edge"`) using `burn_wipe.yafx` between `c1` and `c2`.
-  - Overlay `v-fx`: light-leak clip `2500..3700 ms` with `blend_mode: "screen"` and bell-curve opacity.
+  - Transition `tr-burn` (`600 ms`, `layout: "handle"`, `overflow: "freeze_edge"`) using `burn_wipe.yafx` centered on the `3000 ms` energy drop between `c1` and `c2`.
+  - Overlay `v-fx`: light-leak clip `2500..3700 ms` with `blend_mode: "screen"` and bell-curve opacity peaking on the drop.
   - Audio `a-music`: music track `0..6000 ms` with `speed: 1.1`, `preserve_pitch: true`.
-- **Checkpoints**: `1500 ms`, `3000 ms` (burn-wipe midpoint + flare peak), `4500 ms`.
+- **Checkpoints**: `yacut inspect-video draft.json --resource-root . --at 1500,3000,4500 --contact-sheet 3x1 -o work/montage_check.png --json` + `yacut audio analyze draft.json --resource-root . --waveform work/mix_wf.png --json`.
 
 ```json
 {
