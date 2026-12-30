@@ -174,7 +174,7 @@ This runs:
 - [ ] **External `subtitle` Track Partial Effects (coordinated with `YACut-cli` Subtitle Phase 2)**: Extend external `.srt` / `.asr.json` subtitle tracks beyond track-global `text_style` to support per-cue / keyword `spans[]` and partial-span `[start, end)` `.yafx` effect overrides (TODO).
 
 ### 2. Prerequisites, Testing & Packaging
-- [ ] **Prebuilt `YACut-cli` Distribution**: Ship cross-platform GitHub Releases binaries + Homebrew Tap / Scoop instructions in `YACut-cli` and link them here (TODO).
+- [ ] **(Top Priority — Beta Release) Prebuilt `YACut-cli` Beta Distribution**: Ship the first cross-platform prebuilt `YACut-cli` Beta release (GitHub Releases + Homebrew Tap / Scoop instructions) and link one-line install instructions here (TODO).
 - [ ] **`examples/` Reviewer Repro Suite**: Lightweight royalty-free sample media (or generator script), sample `draft.json`, and 3 end-to-end reviewer test prompts (TODO).
 - [ ] **End-to-End Agent Evaluation**: Benchmark first-pass `validate` pass rate and output visual/audio quality on real editing prompts (TODO).
 - [x] **`scripts/package-release.py` Cross-Platform Packager & Drift Validator**: Verifies byte-for-byte sync between `references/craft/` and `external-skills.json`, validates all JSON manifests (including zero non-AGY MCP assertions) and `SKILL.md` / `.mdc` YAML frontmatter, and outputs 3 clean `__MACOSX`-free ZIPs.

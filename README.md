@@ -173,7 +173,7 @@ npm run release
 - [ ] **（后续联动 `YACut-cli` 字幕 Phase 2）外挂 `subtitle` 轨局部特效支持**：在现有整轨全局 `text_style` 基础上，支持对外挂 `.srt` / `.asr.json` 字幕按句/词或关键词声明局部 `spans[]` 与局部 `[start, end)` `.yafx` 特效覆盖（未完成）。
 
 ### 2. 前置分发、测试与打包
-- [ ] **`YACut-cli` 预编译分发**：在 `YACut-cli` 补齐 GitHub Releases 跨平台预编译包 + Homebrew Tap / Scoop 安装说明，并在本仓补充一键安装指引（未完成）。
+- [ ] **（当前最高优先级 / Beta 发布）`YACut-cli` 跨平台预编译 Beta 分发**：在 `YACut-cli` 发布首个跨平台预编译 Beta 版（GitHub Releases + Homebrew Tap / Scoop 安装说明），并在本仓补充一键安装指引（未完成）。
 - [ ] **`examples/` 审核复现套件**：提供轻量免版权测试素材（或生成脚本）、示例 `draft.json` 与 3 条端到端标准测试 Prompt，供人工审核与自动化评测复现（未完成）。
 - [ ] **端到端 Agent 评测**：拿真实任务验证“自然语言 + Skill → 首次 `validate` 通过率 & 成片画质/音画达标率”（未完成）。
 - [x] **`scripts/package-release.py` 跨平台打包与防漂移校验**：校验 `references/craft/` 与 `external-skills.json` 上游逐字节同步、校验全部 JSON 清单（含零非 AGY MCP 断言）与 `SKILL.md` / `.mdc` YAML Frontmatter，输出 3 个无 `__MACOSX` 的干净 ZIP 包。
