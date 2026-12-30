@@ -98,7 +98,7 @@ export interface TimelineTransitionItem {
 
 export interface TimelineClipItem {
   id: string;
-  type: 'video' | 'image' | 'audio' | 'text' | 'effect' | 'adjustment';
+  type: 'video' | 'image' | 'audio' | 'text' | 'effect' | 'adjustment' | 'generator';
   asset: string;
   label: string;
   start_ms: number;
