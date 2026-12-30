@@ -75,7 +75,22 @@ export class TimelineThumbnailStripRenderer {
     const viewStartMs = Math.max(0, ((scrollLeft - tileW) / pxPerSec) * 1000);
     const viewEndMs = ((scrollLeft + viewW + tileW) / pxPerSec) * 1000;
 
-    tracksEl.querySelectorAll<HTMLElement>('.tl-clip-video, .tl-clip-image').forEach((clipEl) => {
+    const bodyEl = scrollEl.closest<HTMLElement>('.timeline-body');
+    const bodyRect = bodyEl && bodyEl.clientHeight > 0 ? bodyEl.getBoundingClientRect() : null;
+    const clips = Array.from(
+      tracksEl.querySelectorAll<HTMLElement>('.tl-clip-video, .tl-clip-image'),
+    );
+    if (bodyRect) {
+      clips.sort((a, b) => {
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        const aVis = ra.bottom > bodyRect.top && ra.top < bodyRect.bottom ? 0 : 1;
+        const bVis = rb.bottom > bodyRect.top && rb.top < bodyRect.bottom ? 0 : 1;
+        return aVis - bVis;
+      });
+    }
+
+    clips.forEach((clipEl) => {
       const asset = clipEl.dataset.asset ?? '';
       if (!asset) return;
       const startMs = Number(clipEl.dataset.startMs ?? '0');

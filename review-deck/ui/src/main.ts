@@ -119,6 +119,9 @@ function bootstrap(): void {
     },
     onTimeline: (msg) => {
       timelinePanel.setTimeline(msg);
+      if (timelinePanel.needsSidecarDraftMeta() && wsClient.isOpen()) {
+        wsClient.send({ type: 'get_draft_json' });
+      }
     },
     onAgentStatus: (msg) => {
       if (msg.status === 'editing') {
@@ -141,6 +144,7 @@ function bootstrap(): void {
     },
     onDraftJson: (res) => {
       draftViewer.applyDraftJson(res);
+      timelinePanel.applyDraftJson(res);
     },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);

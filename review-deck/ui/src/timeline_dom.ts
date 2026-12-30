@@ -1,6 +1,97 @@
-import { msg } from './i18n';
+import { getLocale, msg } from './i18n';
+import { getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
 import type { TimelineClipItem, TimelineMessage, TimelineTrackItem } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
+
+export interface SidecarSubtitleTrackMeta {
+  hasAsset: boolean;
+  fileName?: string;
+  language?: string;
+  startOffsetMs?: number;
+}
+
+function basenameFromPath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) return '';
+  const idx = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return idx >= 0 ? trimmed.slice(idx + 1) : trimmed;
+}
+
+export function parseSidecarSubtitleMetaFromDraftJson(
+  rawJson: string,
+): Map<string, SidecarSubtitleTrackMeta> {
+  const out = new Map<string, SidecarSubtitleTrackMeta>();
+  if (!rawJson) return out;
+  try {
+    const doc = JSON.parse(rawJson) as {
+      assets?: Record<string, { path?: unknown; language?: unknown } | string>;
+      tracks?: Array<Record<string, unknown>>;
+    };
+    if (!doc || typeof doc !== 'object' || !Array.isArray(doc.tracks)) return out;
+    const assets = doc.assets && typeof doc.assets === 'object' ? doc.assets : {};
+
+    for (const trk of doc.tracks) {
+      if (!trk || typeof trk !== 'object' || trk.kind !== 'subtitle') continue;
+      const trackId = typeof trk.id === 'string' ? trk.id : '';
+      if (!trackId) continue;
+
+      const assetId = typeof trk.asset === 'string' ? trk.asset.trim() : '';
+      if (!assetId) {
+        const hasInlineClips = Array.isArray(trk.clips) && trk.clips.length > 0;
+        if (!hasInlineClips) {
+          out.set(trackId, { hasAsset: false });
+        }
+        continue;
+      }
+
+      const assetEntry = assets[assetId];
+      let assetPath = '';
+      let assetLang = '';
+      if (typeof assetEntry === 'string') {
+        assetPath = assetEntry;
+      } else if (assetEntry && typeof assetEntry === 'object') {
+        if (typeof assetEntry.path === 'string') assetPath = assetEntry.path;
+        if (typeof assetEntry.language === 'string') assetLang = assetEntry.language;
+      }
+
+      const fileName = basenameFromPath(assetPath) || assetId;
+      const language =
+        typeof trk.language === 'string' && trk.language.trim()
+          ? trk.language.trim()
+          : assetLang.trim() || undefined;
+      const offsetMs =
+        typeof trk.offset_ms === 'number' && Number.isFinite(trk.offset_ms) ? trk.offset_ms : 0;
+      const sourceInMs =
+        typeof trk.source_in_ms === 'number' &&
+        Number.isFinite(trk.source_in_ms) &&
+        trk.source_in_ms >= 0
+          ? trk.source_in_ms
+          : 0;
+
+      out.set(trackId, {
+        hasAsset: true,
+        fileName,
+        language,
+        startOffsetMs: offsetMs - sourceInMs,
+      });
+    }
+  } catch {
+    // Ignore malformed draft JSON.
+  }
+  return out;
+}
+
+function formatQuotedTextLabel(rawLabel: string): string {
+  const singleLine = rawLabel.replace(/\s*\r?\n\s*/g, ' ').trim();
+  if (!singleLine) return rawLabel;
+  if (
+    (singleLine.startsWith('"') && singleLine.endsWith('"') && singleLine.length >= 2) ||
+    (singleLine.startsWith('“') && singleLine.endsWith('”') && singleLine.length >= 2)
+  ) {
+    return singleLine;
+  }
+  return `"${singleLine}"`;
+}
 
 const RULER_STEPS_MS = [
   50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
@@ -46,7 +137,10 @@ function formatRulerLabel(ms: number, majorMs: number): string {
 
 export function isCompactTrack(track: TimelineTrackItem): boolean {
   if (track.kind !== 'video') return true;
-  return track.clips.length > 0 && track.clips.every((c) => c.type === 'text');
+  return (
+    track.clips.length > 0 &&
+    track.clips.every((c) => c.type === 'text' || c.type === 'adjustment' || c.type === 'effect')
+  );
 }
 
 export function trackKindBadge(track: TimelineTrackItem): { text: string; tone: string } {
@@ -55,6 +149,12 @@ export function trackKindBadge(track: TimelineTrackItem): { text: string; tone: 
   if (track.kind === 'effect') return { text: 'FX', tone: 'effect' };
   if (track.clips.length > 0 && track.clips.every((c) => c.type === 'text')) {
     return { text: 'TXT', tone: 'text' };
+  }
+  if (
+    track.clips.length > 0 &&
+    track.clips.every((c) => c.type === 'adjustment' || c.type === 'effect')
+  ) {
+    return { text: 'FX', tone: 'effect' };
   }
   return { text: 'VID', tone: 'video' };
 }
@@ -176,7 +276,8 @@ function createClipEl(
   const widthPx = Math.max(8, msToPx(clip.end_ms - clip.start_ms, pxPerSec));
 
   const el = document.createElement('div');
-  const kindClass = track.kind === 'effect' ? 'effect' : clip.type;
+  const kindClass =
+    track.kind === 'effect' ? 'effect' : track.kind === 'subtitle' ? 'subtitle' : clip.type;
   el.className = `tl-clip tl-clip-${kindClass}`;
   el.style.left = `${leftPx.toFixed(1)}px`;
   el.style.width = `${widthPx.toFixed(1)}px`;
@@ -200,10 +301,13 @@ function createClipEl(
   const overlay = document.createElement('div');
   overlay.className = 'tl-clip-overlay';
 
+  const isLiteralText = clip.type === 'text' && !clip.asset;
+  const displayBase = isLiteralText ? formatQuotedTextLabel(clip.label) : clip.label;
+
   const title = document.createElement('span');
   title.className = 'tl-clip-label';
-  title.textContent = clip.speed !== 1 ? `${clip.label} (${clip.speed}×)` : clip.label;
-  title.title = clip.label;
+  title.textContent = clip.speed !== 1 ? `${displayBase} (${clip.speed}×)` : displayBase;
+  title.title = displayBase;
   overlay.appendChild(title);
 
   if (clip.effects.length > 0) {
@@ -227,10 +331,67 @@ function createClipEl(
   return el;
 }
 
+function createSidecarSubtitleEl(
+  track: TimelineTrackItem,
+  durationMs: number,
+  pxPerSec: number,
+  meta?: SidecarSubtitleTrackMeta,
+): HTMLElement | null {
+  if (durationMs <= 0) return null;
+  if (meta && !meta.hasAsset) return null;
+
+  const rawOffset = meta?.startOffsetMs ?? 0;
+  const maxStart = Math.max(0, durationMs - 50);
+  const startMs = Math.max(0, Math.min(maxStart, rawOffset));
+  const endMs = Math.max(startMs + 1, durationMs);
+
+  const leftPx = msToX(startMs, pxPerSec);
+  const widthPx = Math.max(8, msToPx(endMs - startMs, pxPerSec));
+
+  const copy = getCanvasToolsCopy(getLocale());
+  const filePart = meta?.fileName
+    ? `${meta.fileName}${meta.language ? ` [${meta.language}]` : ''}`
+    : '';
+  const displayLabel = filePart ? `${filePart} · ${copy.sidecarSubLabel}` : copy.sidecarSubLabel;
+  const noteTargetLabel = meta?.fileName ? `Sidecar · ${meta.fileName}` : `Sidecar (${track.id})`;
+
+  const el = document.createElement('div');
+  el.className = 'tl-clip tl-clip-subtitle-sidecar';
+  el.style.left = `${leftPx.toFixed(1)}px`;
+  el.style.width = `${widthPx.toFixed(1)}px`;
+  el.dataset.trackId = track.id;
+  el.dataset.label = noteTargetLabel;
+  el.dataset.asset = '';
+  el.dataset.startMs = String(startMs);
+  el.dataset.endMs = String(endMs);
+  el.dataset.sourceInMs = '0';
+  el.dataset.speed = '1';
+  el.dataset.reversed = '0';
+  el.dataset.type = 'subtitle-sidecar';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'tl-clip-overlay';
+
+  const tag = document.createElement('span');
+  tag.className = 'tl-sidecar-tag';
+  tag.textContent = 'SIDECAR';
+  overlay.appendChild(tag);
+
+  const title = document.createElement('span');
+  title.className = 'tl-clip-label';
+  title.textContent = displayLabel;
+  title.title = `SIDECAR · ${displayLabel}`;
+  overlay.appendChild(title);
+
+  el.appendChild(overlay);
+  return el;
+}
+
 export function buildTracksDom(
   tracksEl: HTMLElement,
   timeline: TimelineMessage,
   pxPerSec: number,
+  sidecarMeta?: ReadonlyMap<string, SidecarSubtitleTrackMeta>,
 ): void {
   tracksEl.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -245,6 +406,18 @@ export function buildTracksDom(
     for (const clip of track.clips) {
       clipEndById.set(clip.id, clip.end_ms);
       lane.appendChild(createClipEl(track, clip, pxPerSec));
+    }
+
+    if (track.kind === 'subtitle' && track.clips.length === 0) {
+      const sidecarEl = createSidecarSubtitleEl(
+        track,
+        timeline.duration_ms,
+        pxPerSec,
+        sidecarMeta?.get(track.id),
+      );
+      if (sidecarEl) {
+        lane.appendChild(sidecarEl);
+      }
     }
 
     for (const tr of track.transitions) {
@@ -372,6 +545,9 @@ export function findTimelineTargetElement(
       `.tl-clip[data-track-id="${trk}"][data-clip-id="${CSS.escape(target.clipId)}"]`,
     );
   }
+  if (target.kind === 'clip') {
+    return tracksEl.querySelector<HTMLElement>(`.tl-clip-subtitle-sidecar[data-track-id="${trk}"]`);
+  }
   return null;
 }
 
@@ -386,8 +562,8 @@ export function extractTimelineTarget(
       target: {
         kind: 'effect',
         trackId: fxEl.dataset.trackId ?? '',
-        clipId: fxEl.dataset.clipId ?? undefined,
-        effectId: fxEl.dataset.effectId ?? undefined,
+        clipId: fxEl.dataset.clipId || undefined,
+        effectId: fxEl.dataset.effectId || undefined,
         label: fxEl.dataset.label ?? fxEl.textContent ?? 'effect',
       },
     };
@@ -399,7 +575,7 @@ export function extractTimelineTarget(
       target: {
         kind: 'transition',
         trackId: trEl.dataset.trackId ?? '',
-        transitionId: trEl.dataset.transitionId ?? undefined,
+        transitionId: trEl.dataset.transitionId || undefined,
         label: trEl.dataset.label ?? 'transition',
       },
     };
@@ -411,7 +587,7 @@ export function extractTimelineTarget(
       target: {
         kind: 'clip',
         trackId: clipEl.dataset.trackId ?? '',
-        clipId: clipEl.dataset.clipId ?? undefined,
+        clipId: clipEl.dataset.clipId || undefined,
         label: clipEl.dataset.label ?? clipEl.dataset.clipId ?? 'clip',
         startMs: Number(clipEl.dataset.startMs ?? '0'),
         endMs: Number(clipEl.dataset.endMs ?? '0'),

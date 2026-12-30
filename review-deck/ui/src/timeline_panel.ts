@@ -1,6 +1,6 @@
 import { getLocale, msg } from './i18n';
 import { getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
-import type { TimelineMessage } from './protocol';
+import type { DraftJsonMessage, TimelineMessage } from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 import type { TimelinePlayheadClock } from './timeline_clock';
 import {
@@ -9,10 +9,12 @@ import {
   findTimelineTargetElement,
   msToPx,
   msToX,
+  parseSidecarSubtitleMetaFromDraftJson,
   renderTimelineRulers,
   renderTrackLabels,
   renderTrackNotePins,
   repositionTracksInPlace,
+  type SidecarSubtitleTrackMeta,
   TIMELINE_PAD_X,
   updateStickyClipOverlays,
 } from './timeline_dom';
@@ -55,6 +57,7 @@ export class TimelinePanelController {
   private readonly resizeObserver: ResizeObserver;
 
   private timeline: TimelineMessage | null = null;
+  private sidecarMeta = new Map<string, SidecarSubtitleTrackMeta>();
   private notes: ReviewStickyNote[] = [];
   private expanded = false;
   private loaded = false;
@@ -72,6 +75,7 @@ export class TimelinePanelController {
   private selectedEl: HTMLElement | null = null;
   private editingNoteId: string | null = null;
   private panelHeightPx = DEFAULT_TL_HEIGHT_PX;
+  private lastScrollWidth = 0;
   private scrubRafId: number | null = null;
   private pendingScrubNs: number | null = null;
 
@@ -85,6 +89,9 @@ export class TimelinePanelController {
     this.bindResizeHandle();
     this.resizeObserver = new ResizeObserver(() => {
       if (!this.expanded || !this.timeline) return;
+      const width = this.deps.scrollEl.clientWidth;
+      if (width <= 0 || width === this.lastScrollWidth) return;
+      this.lastScrollWidth = width;
       if (this.fitMode) {
         this.applyFitZoom();
       } else {
@@ -97,15 +104,20 @@ export class TimelinePanelController {
   public setLoaded(loaded: boolean): void {
     this.loaded = loaded;
     this.deps.toggleBtn.disabled = !loaded;
-    if (!loaded && this.expanded) {
-      this.setExpanded(false);
+    if (!loaded) {
+      this.sidecarMeta.clear();
+      if (this.expanded) {
+        this.setExpanded(false);
+      }
     }
   }
 
   public setTimeline(timeline: TimelineMessage): void {
     this.timeline = timeline;
+    this.sidecarMeta.clear();
     this.clock.setDurationMs(timeline.duration_ms);
     this.domBuilt = false;
+    this.lastScrollWidth = 0;
     this.deps.toggleBtn.disabled = !this.loaded || timeline.tracks.length === 0;
     if (this.expanded) {
       if (this.fitMode) {
@@ -113,6 +125,22 @@ export class TimelinePanelController {
       } else {
         this.syncLayout(true);
       }
+    }
+  }
+
+  public needsSidecarDraftMeta(): boolean {
+    if (!this.timeline) return false;
+    return this.timeline.tracks.some((t) => t.kind === 'subtitle' && t.clips.length === 0);
+  }
+
+  public applyDraftJson(res: DraftJsonMessage): void {
+    if (res.error || !res.content || !this.timeline) return;
+    this.sidecarMeta = parseSidecarSubtitleMetaFromDraftJson(res.content);
+    if (this.domBuilt) {
+      buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec, this.sidecarMeta);
+      this.renderNotePins();
+      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
+      this.scheduleThumbs(20);
     }
   }
 
@@ -138,6 +166,12 @@ export class TimelinePanelController {
     if (this.deps.resizeHandleEl) {
       this.deps.resizeHandleEl.title = getCanvasToolsCopy(getLocale()).tlResizeTitle;
     }
+    if (this.domBuilt && this.timeline) {
+      buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec, this.sidecarMeta);
+      this.renderNotePins();
+      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
+      this.scheduleThumbs(20);
+    }
   }
 
   public clearSelection(): void {
@@ -154,6 +188,18 @@ export class TimelinePanelController {
     if (el) {
       el.classList.add('is-selected');
       this.selectedEl = el;
+      const bodyEl = this.deps.scrollEl.closest<HTMLElement>('.timeline-body');
+      if (this.expanded && bodyEl) {
+        const bodyRect = bodyEl.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        if (bodyRect.height > 0) {
+          if (elRect.top < bodyRect.top) {
+            bodyEl.scrollTop = Math.max(0, bodyEl.scrollTop - (bodyRect.top - elRect.top + 8));
+          } else if (elRect.bottom > bodyRect.bottom) {
+            bodyEl.scrollTop += elRect.bottom - bodyRect.bottom + 8;
+          }
+        }
+      }
     }
   }
 
@@ -244,6 +290,9 @@ export class TimelinePanelController {
   public setExpanded(next: boolean): void {
     if (this.expanded === next) return;
     this.expanded = next;
+    if (!next) {
+      this.lastScrollWidth = 0;
+    }
     this.deps.footerEl.dataset.expanded = next ? 'true' : 'false';
     this.deps.toggleBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
     if (next && this.timeline) {
@@ -535,6 +584,7 @@ export class TimelinePanelController {
 
   private syncLayout(rebuildDom: boolean): void {
     if (!this.timeline) return;
+    this.lastScrollWidth = this.deps.scrollEl.clientWidth;
     if (this.fitMode) {
       this.deps.scrollEl.style.overflowX = 'hidden';
       this.deps.contentEl.style.width = '100%';
@@ -549,7 +599,7 @@ export class TimelinePanelController {
 
     if (rebuildDom || !this.domBuilt) {
       renderTrackLabels(this.deps.labelsEl, this.timeline.tracks);
-      buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec);
+      buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec, this.sidecarMeta);
       this.renderNotePins();
       this.domBuilt = true;
     } else {

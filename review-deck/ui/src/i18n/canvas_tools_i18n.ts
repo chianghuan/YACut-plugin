@@ -14,6 +14,7 @@ export interface CanvasToolsCopy {
   coverItems: readonly [string, string, string];
   ratioTags: Record<string, string>;
   tlResizeTitle: string;
+  sidecarSubLabel: string;
 }
 
 export const RATIO_KEYS: readonly string[] = [
@@ -57,6 +58,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX 巨幕',
     },
     tlResizeTitle: '拖拽调节时间轴高度（双击恢复默认）',
+    sidecarSubLabel: '外挂字幕文件',
   },
   'zh-TW': {
     bg: '背景',
@@ -84,6 +86,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX 巨幕',
     },
     tlResizeTitle: '拖曳調整時間軸高度（雙擊重設預設）',
+    sidecarSubLabel: '外掛字幕檔案',
   },
   en: {
     bg: 'Background',
@@ -111,6 +114,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Drag to resize timeline height (double-click to reset)',
+    sidecarSubLabel: 'Sidecar Subtitle File',
   },
   ja: {
     bg: '背景',
@@ -138,6 +142,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'ドラッグでタイムライン高さを調整（ダブルクリックで戻す）',
+    sidecarSubLabel: '外部字幕ファイル',
   },
   ko: {
     bg: '배경',
@@ -165,6 +170,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: '드래그하여 타임라인 높이 조절 (더블클릭으로 초기화)',
+    sidecarSubLabel: '외부 자막 파일',
   },
   es: {
     bg: 'Fondo',
@@ -192,6 +198,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Arrastra para ajustar la altura (doble clic para restablecer)',
+    sidecarSubLabel: 'Archivo de subtítulos externo',
   },
   fr: {
     bg: 'Fond',
@@ -219,6 +226,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Glisser pour redimensionner la timeline (double-clic : réinitialiser)',
+    sidecarSubLabel: 'Fichier de sous-titres externe',
   },
   de: {
     bg: 'Hintergrund',
@@ -246,6 +254,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Ziehen für Timeline-Höhe (Doppelklick zum Zurücksetzen)',
+    sidecarSubLabel: 'Externe Untertiteldatei',
   },
   'pt-BR': {
     bg: 'Fundo',
@@ -273,6 +282,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Arraste para ajustar a altura (clique duplo para redefinir)',
+    sidecarSubLabel: 'Arquivo de legenda externo',
   },
   ru: {
     bg: 'Фон',
@@ -300,6 +310,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Потяните для изменения высоты (двойной клик — сброс)',
+    sidecarSubLabel: 'Внешний файл субтитров',
   },
   it: {
     bg: 'Sfondo',
@@ -327,6 +338,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Trascina per ridimensionare la timeline (doppio clic per ripristinare)',
+    sidecarSubLabel: 'File sottotitoli esterno',
   },
   vi: {
     bg: 'Nền',
@@ -354,6 +366,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Kéo để đổi chiều cao timeline (nhấp đúp để đặt lại)',
+    sidecarSubLabel: 'Tệp phụ đề rời',
   },
   th: {
     bg: 'พื้นหลัง',
@@ -381,6 +394,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'ลากเพื่อปรับความสูงไทม์ไลน์ (ดับเบิลคลิกเพื่อรีเซ็ต)',
+    sidecarSubLabel: 'ไฟล์ซับไตเติลแยก',
   },
   id: {
     bg: 'Latar',
@@ -408,6 +422,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'Seret untuk ubah tinggi timeline (klik ganda untuk reset)',
+    sidecarSubLabel: 'File Subtitel Eksternal',
   },
   ar: {
     bg: 'الخلفية',
@@ -435,6 +450,7 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
       '1.43:1': 'IMAX',
     },
     tlResizeTitle: 'اسحب لتغيير ارتفاع الخط الزمني (نقر مزدوج لإعادة الضبط)',
+    sidecarSubLabel: 'ملف ترجمة خارجي',
   },
 };
 
