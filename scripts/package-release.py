@@ -209,6 +209,7 @@ def validate_manifests() -> None:
         "skills/yacut-editor/references/inspect/audio-inspect.md",
         "skills/yacut-editor/assets/preview.html",
         "skills/yacut-editor/references/craft/aesthetic-guardrails.md",
+        "skills/yacut-editor/references/craft/motion-and-chart-design.md",
         "skills/yacut-editor/references/craft/pacing-and-storyboard.md",
         "rules/AGENTS.md",
         "rules/yacut-editor.mdc",

@@ -2,6 +2,8 @@
 
 YACut embeds **glslang + SPIRV-Cross + Lua 5.4 + Skia** directly inside the `yacut` binary. Author custom transitions, filters, and animated vector generators with **zero external compilers or Python scripts**.
 
+> **Design Before Coding**: When authoring charts, KPI counters, callouts, or info-card motion graphics (`type: "graphic"`), load **[craft/motion-and-chart-design.md](craft/motion-and-chart-design.md)** first for frame grids, 1080p typography scales, 3-tier spring presets, hairline (`0.5 px`) chart growth, and jitter-free counter rules.
+
 ---
 
 ## 1. Zero-External-Tool Authoring Workflow
