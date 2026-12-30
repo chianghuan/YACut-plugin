@@ -38,7 +38,7 @@ Unscripted phone folders often mix a few `9:16` vertical clips into a primarily 
     - **Directional & Spatial Motion Bridges (`180–450 ms`)**: Directional/masked wipes aligned with camera pan or subject motion, whip-pan / motion-blur slides, or geometric shutter/iris reveals.
     - **Tactile & Genre-Signature Transitions (`250–600 ms`)**: Bespoke procedural `.yafx` transitions tuned to the project's visual world (e.g., organic ink/paper/burn reveals, prism/chromatic dispersion, subtle scanline/glitch cuts, or clean brand-accent wipes).
   - **Cohesion Over Randomness**: Maintain **1–2 consistent transition families** across an edit rather than mixing unrelated novelty transitions on every cut.
-- **Procedural Vector Callouts, Charts & Motion Graphics (`type: "generator"`)**:
+- **Procedural Vector Callouts, Charts & Motion Graphics (`type: "graphic"`)**:
   - **Clarify, Never Decorate (Zero "PPT" Clutter)**: Use animated vector callouts (trim-path arrows, focus frames, compact data charts via `.svg` `vector_style` or Lua `CanvasPass`) only when pointing to a concrete UI target, illustrating a mechanism, or visualizing real numbers. When clean footage and subtitles already carry the point, stay clean—never add decorative icons, floating badges, or multi-bullet slide walls.
   - **Element Cap, Harmony & Subtle HDR**: Cap simultaneous vector callouts at **1–2 elements** (`1` pointer/frame + `1` compact label) inside safe margins, adhering strictly to the single neutral + single accent palette (`>= 4.5:1` contrast) and full post-entrance reading hold (`words/3 + 1.0 s`). Keep optional HDR bloom restrained to crisp edge lift on dark frames—never muddy neon wash.
 - **Track Matte Cutouts (`tracks[].matte`)**:

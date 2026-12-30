@@ -35,7 +35,7 @@ Both `manifest.json` and `package.json` are accepted in bare directories (`manif
 | `schema_version` | Yes | `1` |
 | `id` | Yes | Reverse-DNS ID (e.g. `"com.custom.gen.callout"`) |
 | `version` | Yes | Semver string (e.g. `"1.0.0"`) |
-| `kind` | Yes | `"transition"` \| `"filter"` \| `"generator"` |
+| `kind` | Yes | `"transition"` \| `"filter"` \| `"generator"` *(note: `.yafx` package manifests keep `"kind": "generator"`, while Draft v1 clips reference them with `"type": "graphic"`)* |
 | `view_box` | No | `{ "width": W, "height": H }` or `[W, H]` — intrinsic sticker size (makes `sizing_mode` default to `"native_size"`) |
 | `bounds_padding` | No | Canvas px expansion (`0..2048`) for glows/shadows: uniform number or `{"top","right","bottom","left"}` |
 | `outputs` | No | Multi-outlet port names (`1..8` unique strings, default `["final"]`, e.g. `["final", "mask"]`; no `rt_`/`builtin:`/`input_a`/`input_b`) |

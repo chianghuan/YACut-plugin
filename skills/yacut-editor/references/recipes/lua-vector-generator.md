@@ -4,8 +4,8 @@
 - **Deliverable**: `1920x1080` SDR, `--workflow sdr_rec709`, `--preset youtube_1080p_sdr`, total `5000 ms`.
 - **Shots**:
   - `v-bg`: base video `0..5000 ms` (`source.in: 0`).
-  - `v-callout`: `type: "generator"` clip `500..4500 ms` pointing to an **unpacked bare effect directory** `effects/kpi_callout` (Lua 5.4 `canvas.render` + `anim.spring` + `text.measure` + `"type": "json"` metrics list — no external compiler needed).
-  - `v-hud`: `type: "generator"` clip `500..4500 ms` referencing a static SVG `media/pointer.svg` animated with L1 `vector_style.trim_end` and `#accent` stroke override.
+  - `v-callout`: `type: "graphic"` clip `500..4500 ms` pointing to an **unpacked bare effect directory** `effects/kpi_callout` (manifest `"kind": "generator"`, Lua 5.4 `canvas.render` + `anim.spring` + `text.measure` + `"type": "json"` metrics list — no external compiler needed).
+  - `v-hud`: `type: "graphic"` clip `500..4500 ms` referencing a static SVG `media/pointer.svg` animated with L1 `vector_style.trim_end` and `#accent` stroke override.
 - **Workflow**: Validate the bare directory with `yacut effect check effects/kpi_callout --json`, reference it directly in `draft.json` (auto hot-reload via `FsStamp -> SHA-256`), and optionally pack later with `yacut effect pack effects/kpi_callout -o packages/kpi_callout.yafx`.
 - **Checkpoints**: `1000 ms` (spring entrance + trim-path midpoint), `2500 ms` (settled callout).
 
@@ -87,7 +87,7 @@ end
       "clips": [
         {
           "id": "c-callout",
-          "type": "generator",
+          "type": "graphic",
           "asset": "gen_callout",
           "timeline": { "start": 500, "end": 4500 }
         }
@@ -99,7 +99,7 @@ end
       "clips": [
         {
           "id": "c-pointer",
-          "type": "generator",
+          "type": "graphic",
           "asset": "svg_pointer",
           "timeline": { "start": 500, "end": 4500 }
         }

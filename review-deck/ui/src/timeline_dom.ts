@@ -144,7 +144,7 @@ export function isCompactTrack(track: TimelineTrackItem): boolean {
         c.type === 'text' ||
         c.type === 'adjustment' ||
         c.type === 'effect' ||
-        c.type === 'generator',
+        c.type === 'graphic',
     )
   );
 }
@@ -156,8 +156,8 @@ export function trackKindBadge(track: TimelineTrackItem): { text: string; tone: 
   if (track.clips.length > 0 && track.clips.every((c) => c.type === 'text')) {
     return { text: 'TXT', tone: 'text' };
   }
-  if (track.clips.length > 0 && track.clips.every((c) => c.type === 'generator')) {
-    return { text: 'GEN', tone: 'generator' };
+  if (track.clips.length > 0 && track.clips.every((c) => c.type === 'graphic')) {
+    return { text: 'GFX', tone: 'graphic' };
   }
   if (
     track.clips.length > 0 &&

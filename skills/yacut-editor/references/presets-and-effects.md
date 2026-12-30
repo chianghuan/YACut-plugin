@@ -101,7 +101,7 @@ Every transition and clip filter in YACut (including `cross_dissolve.yafx`) runs
 Transitions, filters, and animated vector generators are **not** restricted to the packages above. YACut embeds **glslang + SPIRV-Cross + Lua 5.4 + Skia** directly in the `yacut` binary—**no external `glslangValidator`, `spirv-cross`, or Python scripts are required**:
 
 1. **Author a bare effect directory** inside `--resource-root` (e.g. `work/effects/whip_wipe/`):
-   - `package.json` (or `manifest.json`) declaring `schema_version: 1`, `id`, `version`, `kind` (`"transition"` | `"filter"` | `"generator"`), `params[]`, optional `textures[]` / `view_box` / `bounds_padding` / `outputs[]`, and `entry_shader` / `shaders{}` / `script`.
+   - `package.json` (or `manifest.json`) declaring `schema_version: 1`, `id`, `version`, `kind` (`"transition"` | `"filter"` | `"generator"` — note `.yafx` manifests keep `"kind": "generator"`, while Draft v1 clips use `"type": "graphic"`), `params[]`, optional `textures[]` / `view_box` / `bounds_padding` / `outputs[]`, and `entry_shader` / `shaders{}` / `script`.
    - Plaintext GLSL in `shaders/*.frag`: either **Full GLSL 450** (`#version 450`) or **AI Body-Only** (`vec4 effect_main(vec2 uv)` — UBO/header/bindings auto-generated and auto-reflected).
    - Optional Lua 5.4 script (`scripts/eval.lua`) with the 4-module dual-mode DSL (`svg.*`, `canvas.*`, `anim.*`, `text.*`), `CanvasPass` + `CustomShaderPass` shared `RGBA16F` `rt_*` pipelines, and multi-outlet `exports{}`.
 2. **Validate & inspect UBO/texture reflection**:

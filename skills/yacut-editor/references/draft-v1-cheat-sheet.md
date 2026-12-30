@@ -9,8 +9,8 @@ Quick reference for authoring and repairing YACut Draft v1 JSON. Aligned with `d
 | Layer | JSON Section | Runtime Cost | What Belongs Here |
 | :---: | :--- | :--- | :--- |
 | **L3** | `canvas`, `assets` | 10–100 ms (re-open files / bake IDT LUT) | Canvas dimensions, asset paths (including unpacked bare effect dirs with auto `FsStamp -> SHA-256` hot-reload), `idt` 3D LUTs, `color_override`, fonts, external subtitles |
-| **L2** | `tracks[]` (`clips[]`, `effects[]`, `transitions[]`, `matte`) | 0.1–1 ms (recompile timeline, keep warm decoders) | Cut points, `speed`, `reversed`, `preserve_pitch`, `has_audio`, `generator`/`adjustment` clips, `tracks[].matte` / `guide` / `adjustment`, adding/removing `.yafx` effects & transitions |
-| **L1** | `params` (`tracks`, `clips`, `effects`) | < 0.05 ms (atomic hot update) | `x`/`y`/`scale`/`rotation`/`opacity`/`crop_*`/`flip_*`/`blend_mode`, `sizing_mode`, `vector_style`, generator `args` (incl. `"type": "json"`), `volume`/`mute`/`fade_in`/`fade_out`, `text_style`, `bypass`, effect `args`, keyframes |
+| **L2** | `tracks[]` (`clips[]`, `effects[]`, `transitions[]`, `matte`) | 0.1–1 ms (recompile timeline, keep warm decoders) | Cut points, `speed`, `reversed`, `preserve_pitch`, `has_audio`, `graphic`/`adjustment` clips, `tracks[].matte` / `guide` / `adjustment`, adding/removing `.yafx` effects & transitions |
+| **L1** | `params` (`tracks`, `clips`, `effects`) | < 0.05 ms (atomic hot update) | `x`/`y`/`scale`/`rotation`/`opacity`/`crop_*`/`flip_*`/`blend_mode`, `sizing_mode`, `vector_style`, `graphic` `args` (incl. `"type": "json"`), `volume`/`mute`/`fade_in`/`fade_out`, `text_style`, `bypass`, effect `args`, keyframes |
 
 > When iterating on look, framing, volume, or animation after the initial draft, patch **only L1 `params`**. Setting a `params` field to `null` resets it to its default.
 
@@ -80,17 +80,17 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 | Field | Required For | Default | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | All | — | Unique within track (recommended unique across draft) |
-| `type` | All | — | `video` track: `"video"` \| `"image"` \| `"text"` \| `"generator"` \| `"adjustment"` (on `adjustment: true` track); `audio` track: `"audio"`; `subtitle` track: `"text"` |
-| `asset` | `video`, `audio`, `image`, `generator` | omit on `text`/`adjustment` | Must match a key in top-level `assets{}` (`generator` accepts `.svg`, `.lot`/`.json`, `.yafx`, bare effect dir, or registered `package_id`; legacy `"image"` `.svg` and `"video"` `.json` remain supported) |
+| `type` | All | — | `video` track: `"video"` \| `"image"` \| `"text"` \| `"graphic"` \| `"adjustment"` (on `adjustment: true` track); `audio` track: `"audio"`; `subtitle` track: `"text"` |
+| `asset` | `video`, `audio`, `image`, `graphic` | omit on `text`/`adjustment` | Must match a key in top-level `assets{}` (`graphic` accepts `.svg`, `.lot`/`.json`, `.yafx` with manifest `"kind": "generator"`, bare effect dir, or registered `package_id`; legacy `"image"` `.svg` and `"video"` `.json` remain supported) |
 | `layer` | No | track index (`0` for audio) | Compositing z-order (`uint32`) |
 | `timeline` | All | — | `{ "start": int >= 0, "end": int > start }` — half-open `[start, end)` in **timeline ms** |
-| `source` | `video`, `audio` | omit on `image`/`text`/`generator`/`adjustment` | `{ "in": int >= 0 }` — **omit `source.out`**; end is auto-derived as `in + (end - start) * speed`. Optional on `generator` (e.g., Lottie seek/speed). |
+| `source` | `video`, `audio` | omit on `image`/`text`/`graphic`/`adjustment` | `{ "in": int >= 0 }` — **omit `source.out`**; end is auto-derived as `in + (end - start) * speed`. Optional on `graphic` (e.g., Lottie seek/speed). |
 | `speed` | No | `1.0` | `> 0.0` (recommended `[0.25, 4.0]`; outside emits warning) |
-| `reversed` | No | `false` | Reverse playback (`video`/`audio`/Lottie `generator`) |
+| `reversed` | No | `false` | Reverse playback (`video`/`audio`/Lottie `graphic`) |
 | `preserve_pitch` | No | `true` | WSOLA pitch preservation when `speed != 1.0` |
-| `has_audio` | No | `true` | `video` clips only; set `false` to mute embedded audio (`generator` clips are always mute) |
+| `has_audio` | No | `true` | `video` clips only; set `false` to mute embedded audio (`graphic` clips are always mute) |
 | `text`, `font_asset`, `font_family`, `words[]` | `text` clips | — | Text content & font binding |
-| `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. Supported on `video`/`image`/`text`/`generator` clips (`generator` also supports `transitions[]`). `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
+| `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. Supported on `video`/`image`/`text`/`graphic` clips (`graphic` also supports `transitions[]`). `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
 
 ### Transition Fields (`video` tracks only)
 | Field | Required | Default | Notes |
@@ -115,10 +115,10 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, and `video`-track `text` clips:
 - **Geometry**: `x`, `y` (normalized canvas offset), `scale` (uniform shorthand), `scale_x`, `scale_y`, `rotation` (clockwise degrees), `anchor_x`, `anchor_y` (default `0.5`), `flip_x`, `flip_y` (`bool`).
   - **Unified center-anchor scaling**: `scale`, `flip_*`, and `rotation` all pivot around `(anchor_x, anchor_y)` (default `(0.5, 0.5)` center of the fitted rect) on `video`, `image`, and `text` clips alike. Setting `scale: 1.12` (or `1.78` cover crop) with `x: 0.0, y: 0.0` keeps the frame centered automatically; for corner PiP (`scale = s < 1`), offset from center (`x = ±(0.5 - s * 0.5 - margin)`) or set `anchor_x: 0.0, anchor_y: 0.0`.
-- **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`), `sizing_mode` (`"native_size"` | `"fit_canvas"` | `null`; when omitted/`null`, defaults to `"native_size"` for `.svg`/`.lot` and generators declaring `manifest.view_box`, else `"fit_canvas"`)
-- **Vector Style (`generator` / vector clips, L1 only)**: `vector_style` — declarative SVG trim-path (`trim_start`, `trim_end`, `trim_offset` as `AnimDouble`) plus `global` and per-element `overrides["#id"]` (or direct `"#id"` keys) supporting `fill`, `stroke` (`#RRGGBB[AA]` / `[r,g,b,a]` / `rgba` keyframes), `stroke_width`, `opacity` (`AnimDouble`), and `visible` (`bool`).
-- **Generator Args (`generator` clips, L1 only)**: `args` — map of named generator arguments supporting all 9 `AnimValue` types (clip-local ms keyframes) **plus** non-animatable structured JSON data via `{"type": "json", "value": <any_json>}` (or raw JSON object/array; lossless round-trip, keyframes forbidden).
-- **Audio** (non-`image` / non-`generator`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
+- **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`), `sizing_mode` (`"native_size"` | `"fit_canvas"` | `null`; when omitted/`null`, defaults to `"native_size"` for `.svg`/`.lot` and `graphic` packages declaring `manifest.view_box`, else `"fit_canvas"`)
+- **Vector Style (`graphic` / vector clips, L1 only)**: `vector_style` — declarative SVG trim-path (`trim_start`, `trim_end`, `trim_offset` as `AnimDouble`) plus `global` and per-element `overrides["#id"]` (or direct `"#id"` keys) supporting `fill`, `stroke` (`#RRGGBB[AA]` / `[r,g,b,a]` / `rgba` keyframes), `stroke_width`, `opacity` (`AnimDouble`), and `visible` (`bool`).
+- **Graphic Args (`graphic` clips, L1 only)**: `args` — map of named graphic arguments supporting all 9 `AnimValue` types (clip-local ms keyframes) **plus** non-animatable structured JSON data via `{"type": "json", "value": <any_json>}` (or raw JSON object/array; lossless round-trip, keyframes forbidden).
+- **Audio** (non-`image` / non-`graphic`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
 - **Text (`text` clips)**: `text_style` (`font_asset`, `font_size`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_radius`, `background_padding_x/y`, `align`, `line_height`, `spans[]`, `animators[]`). Colors use `#RRGGBBAA` hex strings.
 
 ### `params.effects.<effect_id | transition_id>`
@@ -152,7 +152,7 @@ Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to
 | `INVALID_CANVAS_DIMENSION` | error | Non-positive or out-of-range pixel size | Use positive even integers |
 | `INVALID_CANVAS_PRESET` / `INVALID_CANVAS_ASPECT` | error | Unknown preset or malformed aspect | Use `480p`/`720p`/`1080p`/`1440p`/`2160p` and `"W:H"` |
 | `DUPLICATE_TRACK_ID` / `DUPLICATE_CLIP_ID` | error | Duplicate ID | Assign unique IDs |
-| `INVALID_CLIP_TYPE` | error | Clip `type` incompatible with track `kind` | `video`→`video/image/text/generator/adjustment`; `audio`→`audio`; `subtitle`→`text` |
+| `INVALID_CLIP_TYPE` | error | Clip `type` incompatible with track `kind` | `video`→`video/image/text/graphic/adjustment`; `audio`→`audio`; `subtitle`→`text` |
 | `DANGLING_ASSET_REF` | error | `clip.asset` not declared in `assets{}` | Add key to `assets{}` or fix reference |
 | `INVALID_ASSET_PATH` | error | Absolute path, `\`, drive letter, or `..`/symlink escape on bare effect dir | Convert to relative POSIX path inside `--resource-root` |
 | `INVALID_EFFECT_DIRECTORY` | error | Asset path points to a directory lacking `manifest.json` or `package.json` | Add `manifest.json`/`package.json` to the effect directory or point to a file |

@@ -9,6 +9,6 @@ Load **only the single recipe** matching your edit pattern (plus [long-form-scal
 | **Beat-Synced Montage & `.yafx` Transition** | [recipes/beat-montage-yafx.md](recipes/beat-montage-yafx.md) | External `.yafx` transition (`layout: "handle"`), `screen` blend overlay, `speed` + `preserve_pitch` |
 | **Multi-Camera Log IDT 3D LUT & Color Override** | [recipes/log-idt-color.md](recipes/log-idt-color.md) | `assets.<id>.idt` `.cube` 3D LUT conversion + untagged `color_override` |
 | **Transparent Lower-Third / Alpha Export** | [recipes/alpha-lower-third.md](recipes/alpha-lower-third.md) | Alpha-preserving PNG + text badge for `alpha_webm_vp9` / `master_prores_4444_alpha` |
-| **Lua 5.4 Vector Callout & SVG Trim-Path** | [recipes/lua-vector-generator.md](recipes/lua-vector-generator.md) | Bare effect dir, `type: "generator"`, Lua `canvas.render` + `anim.spring` + `json` args, `vector_style` |
+| **Lua 5.4 Vector Callout & SVG Trim-Path** | [recipes/lua-vector-generator.md](recipes/lua-vector-generator.md) | Bare effect dir, `type: "graphic"`, Lua `canvas.render` + `anim.spring` + `json` args, `vector_style` |
 | **Text / Shape Track Matte & Adjustment Layer** | [recipes/track-matte-cutout.md](recipes/track-matte-cutout.md) | `guide: true` matte track, `tracks[].matte` (`alpha`/`inv_alpha`/`luma`/`inv_luma`), `adjustment: true` track |
 | **Long-Form / Multi-Clip Assembly (`> 25` Clips)** | [long-form-scale.md](long-form-scale.md) | `<= 5 min` chunked ASR, subagent isolation, deterministic `build_draft.py` + timeline-remapped `.asr.json` |

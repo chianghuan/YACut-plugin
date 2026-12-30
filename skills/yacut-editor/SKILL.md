@@ -4,7 +4,7 @@ description: >-
   Edit, analyze, transcribe, plan, validate, visually inspect, preview, and
   export multi-track video, audio, rich-text titles, word-level subtitles,
   color-managed HDR/Log footage, Track Mattes / adjustment layers, Lua 5.4
-  vector generators, and plaintext/packed .yafx GPU effects/transitions using
+  vector graphics, and plaintext/packed .yafx GPU effects/transitions using
   the local YACut CLI (`yacut`), with built-in editorial craft guardrails,
   storyline/pacing choreography, and industry editing templates. Use whenever
   the user asks to cut, trim, merge, speed-change, subtitle, grade, add
@@ -54,6 +54,7 @@ yacut presets --json
 | **Narrative / Travel / Lifestyle Vlog** | Vlog 叙事 | [references/craft/templates/vlog.md](references/craft/templates/vlog.md) | Proactive story proposal, chapter curation, live room tone, J/L cuts, Turn Quiet Drop |
 | **Brand Film / Product Launch / Promo** | 品牌/产品宣传片 | [references/craft/templates/brand-promo.md](references/craft/templates/brand-promo.md) | Problem-to-solution arc, hero product framing, disciplined brand palette, steady CTA |
 | **Tutorial / Screencast / Walkthrough** | 教程与录屏讲解 | [references/craft/templates/tutorial-screencast.md](references/craft/templates/tutorial-screencast.md) | Outcome-first hook, `>= 1080p` UI legibility, wait/typing speed compression, clear cursor/terminal |
+| **Commentary / Recap & Highlight Mix** | 解说混剪 | [references/craft/templates/commentary-recap.md](references/craft/templates/commentary-recap.md) | Tight punctuated narration interleaved with un-narrated original-audio emotional peaks & 3-layer ducking |
 
   - **No Matching Template or User Declines Templates** *(follow [references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md) §1.5 — skip `templates/*.md`)*:
     - **Priority Law**: **`User Explicit Intent > Director Funnel > Industry Templates`**, while **Physical & Aesthetic Guardrails (`scale <= 1.8x`, clean color, speech breath margins + `15–30 ms` fades, zero fabrication, Step 6 Veto Gates, Step 7 Review Deck stop) ALWAYS apply**.
@@ -117,7 +118,7 @@ Follow the loaded `references/craft/` guides to produce either a **5–8 line Mi
 ### Step 4 — Declarative Draft v1 Authoring
 
 Translate the plan 1-to-1 into `draft.json`:
-- Consult [references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md) for exact field names (`generator` clips, `tracks[].matte` / `guide` / `adjustment` layers, `sizing_mode`, `vector_style`, `json` args), coordinate systems, and L1/L2/L3 hot-reload boundaries.
+- Consult [references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md) for exact field names (`graphic` clips, `tracks[].matte` / `guide` / `adjustment` layers, `sizing_mode`, `vector_style`, `json` args), coordinate systems, and L1/L2/L3 hot-reload boundaries.
 - Consult [references/presets-and-effects.md](references/presets-and-effects.md) for workflow/export presets, preflight rules, and official `.yafx` parameters (omitted/missing `transition.asset` falls back cleanly to a hard cut).
 - Consult [references/lua-vector-and-shaders.md](references/lua-vector-and-shaders.md) whenever authoring custom bare-dir plaintext GLSL (Full 450 or Body-Only `effect_main`), Lua 5.4 vector `CanvasPass` / procedural brushes, multi-outlet `outputs[]`/`exports{}`, or running `yacut effect check` / `yacut effect pack`.
 - Consult [references/recipes.md](references/recipes.md) to lazy-load **only the 1 matching recipe** under `references/recipes/*.md` (and use [references/long-form-scale.md](references/long-form-scale.md) `work/build_draft.py` whenever assembling `> 25` clips). When iterating on framing, volume, styling, or keyframes, patch **only L1 `params`**.
@@ -195,7 +196,7 @@ yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709
 1. **Relative POSIX Paths Only**: All `assets` and `idt.lut` paths must be relative POSIX paths from `--resource-root` (e.g. `"media/a.mp4"`, `"effects/callout"`). **Never** use leading `/`, `\`, drive letters (`C:`), or `content://` URIs. Unpacked bare effect directories must reside inside `--resource-root` (no `..`/symlink escape) and contain `manifest.json` or `package.json`.
 2. **Three Distinct Time Coordinate Systems** (monotonically non-decreasing `t`):
    - `tracks[].clips[].timeline.{start, end}`: **timeline integer ms** (`[start, end)`, `0 <= start < end`).
-   - `params.clips.*` (including `vector_style` and `generator` `args`), `params.tracks.*`, and **all** clip filter `params.effects.<clip_effect_id>.args.*` (including partial-span `[start, end)` text `.yafx` filters): **clip-local ms** (`0` = clip start).
+   - `params.clips.*` (including `vector_style` and `graphic` `args`), `params.tracks.*`, and **all** clip filter `params.effects.<clip_effect_id>.args.*` (including partial-span `[start, end)` text `.yafx` filters): **clip-local ms** (`0` = clip start).
    - Transition `params.effects.<transition_id>.args.*` keyframes **only**: **normalized progress `[0.0, 1.0]`**.
 3. **Omit `source.out`**: Specify only `"source": { "in": <ms> }`.
 4. **L2 `clip.effects[]` vs L1 `text_style.spans[]`**: Styled text overrides belong in L1 `spans[]`; partial-span `.yafx` GPU filters belong in **L2 `clip.effects[]`** with 0-based UTF-32 `[start, end)` indices.
@@ -213,8 +214,8 @@ yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709
 - **[references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md)** — Aspect-ratio integrity (`scale <= 1.8x`, 3-Zone / diptych framing), anti-AI-slop restraint, typography/safe zones, honest conflict pushback, and composition veto gates.
 - **[references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md)** — Fast/Full track routing, 6-step Pre-Edit Director Funnel, speech breath margins, LUFS leveling, 2-state section BGM mixing, and Standard Edit Script format.
 - **`references/craft/templates/*.md`** — 5 industry editing templates (`talking-head`, `vertical-reel`, `vlog`, `brand-promo`, `tutorial-screencast`).
-- **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)** — Draft v1 schema (`generator`, `matte`/`guide`/`adjustment`, `sizing_mode`, `vector_style`, `json` args), L3/L2/L1 rules, animation syntax, and `validate` error-code table.
+- **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)** — Draft v1 schema (`graphic`, `matte`/`guide`/`adjustment`, `sizing_mode`, `vector_style`, `json` args), L3/L2/L1 rules, animation syntax, and `validate` error-code table.
 - **[references/presets-and-effects.md](references/presets-and-effects.md)** — Workflow/export presets, preflight rules, official `.yafx` parameters, and zero-external-tool `yacut effect check` / `pack` summary.
 - **[references/lua-vector-and-shaders.md](references/lua-vector-and-shaders.md)** — Bare-dir plaintext GLSL (Full 450 & Body-Only `effect_main`), Lua 5.4 4-module vector DSL (`svg.*`/`canvas.*`/`anim.*`/`text.*`), SkSL/Perlin/HDR procedural brushes, `CanvasPass` + `CustomShaderPass` pipelines, and multi-outlet `outputs[]`/`exports{}`.
 - **[references/long-form-scale.md](references/long-form-scale.md)** — Chunked `<= 5 min` ASR, subagent context isolation (`> 10 min` speech), and deterministic Python `draft.json` + `.asr.json` builder (`> 25` clips).
-- **[references/recipes.md](references/recipes.md)** — Lazy-load index for modular Edit Scripts + validated Draft v1 JSON recipes (`references/recipes/*.md`, including Lua vector generators and Track Matte cutouts).
+- **[references/recipes.md](references/recipes.md)** — Lazy-load index for modular Edit Scripts + validated Draft v1 JSON recipes (`references/recipes/*.md`, including Lua vector graphics and Track Matte cutouts).
