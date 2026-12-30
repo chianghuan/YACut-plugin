@@ -40,7 +40,10 @@ yacut inspect-video draft.json --resource-root . --range 0:6000:1000 -o work/ran
 ```
 
 - `--contact-sheet auto --by-scene` automatically chooses a compact `cols` in `[2..4]` (`--max-cells` defaults to `16`), preserves first/last scenes, weights interior scenes by duration + motion salience, and returns `scenes` + `selected_scene_ids` in `--json`.
-- Note: `--at`, `--range`, `--keyframes`, and `--onion` are mutually exclusive; `--contact-sheet` combines with `--at`, `--range`, or `--by-scene` (not `--keyframes` or `--onion`).
+- **Mutual-exclusion rules**:
+  - `--detect-scenes` is mutually exclusive with `--by-scene`, `--at`, `--range`, `--keyframes`, `--onion`, and `--contact-sheet`.
+  - `--by-scene` **requires** `--contact-sheet` and cannot be combined with `--at` or `--range`.
+  - `--at`, `--range`, `--keyframes`, and `--onion` are mutually exclusive; `--contact-sheet` combines with `--at`, `--range`, or `--by-scene` (not `--keyframes` or `--onion`).
 
 ---
 

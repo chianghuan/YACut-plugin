@@ -6,7 +6,7 @@
   - `v-bg`: base video `0..5000 ms` (`source.in: 0`).
   - `v-callout`: `type: "graphic"` clip `500..4500 ms` pointing to an **unpacked bare effect directory** `effects/kpi_callout` (manifest `"kind": "generator"`, Lua 5.4 `canvas.render` + `anim.spring` + `text.measure` + `"type": "json"` metrics list — no external compiler needed).
   - `v-hud`: `type: "graphic"` clip `500..4500 ms` referencing a static SVG `media/pointer.svg` animated with L1 `vector_style.trim_end` and `#accent` stroke override.
-- **Workflow**: Validate the bare directory with `yacut effect check effects/kpi_callout --json`, reference it directly in `draft.json` (auto hot-reload via `FsStamp -> SHA-256`), and optionally pack later with `yacut effect pack effects/kpi_callout -o packages/kpi_callout.yafx`.
+- **Workflow**: Validate the bare directory with `yacut effect check effects/kpi_callout --json` and reference it directly in `draft.json` (auto hot-reload via `FsStamp -> SHA-256`; see [../lua-vector.md](../lua-vector.md)).
 - **Checkpoints**: `1000 ms` (spring entrance + trim-path midpoint), `2500 ms` (settled callout).
 
 ### 1. Bare Effect Directory (`effects/kpi_callout/`)
@@ -22,7 +22,7 @@
   "script": { "engine": "lua54", "entry": "script.lua", "function": "eval" },
   "params": [
     { "name": "title", "type": "string", "default": "Q4 Highlights" },
-    { "name": "items", "type": "json", "default": "[{\"label\":\"Q1\",\"val\":45},{\"label\":\"Q2\",\"val\":82},{\"label\":\"Q3\",\"val\":96}]" }
+    { "name": "items", "type": "json", "default": [{ "label": "Q1", "val": 45 }, { "label": "Q2", "val": 82 }, { "label": "Q3", "val": 96 }] }
   ]
 }
 ```

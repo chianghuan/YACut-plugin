@@ -10,7 +10,7 @@ Once `draft.json` passes `yacut validate` and Step 6 self-checks, **open or refr
 - Call `open_preview(draft_path, resource_root)` to focus and hot-reload the right-side **YACut Review Deck** pane.
 
 ### Pure CLI Clients (WorkBuddy, Doubao Office, Claude Code, Cursor, Codex, Gemini CLI, OpenClaw, Trae, Windsurf, Copilot, Cline, Roo Code)
-- Pass `--static-html <SKILL_DIR>/assets/preview.html` (where `<SKILL_DIR>` is the directory containing `SKILL.md`) so the Review Deck Web UI resolves reliably regardless of install path. `open` also accepts a standalone media file `<draft.json|media>` and `--cpu` for software-renderer fallback:
+- Pass `--static-html <SKILL_DIR>/assets/preview.html` (where `<SKILL_DIR>` is the directory containing `SKILL.md`) so the Review Deck Web UI resolves reliably regardless of install path. `open` also accepts a standalone media file `<draft.json|media>`, `--cpu` for software-renderer fallback, `--port <N>`, and `--idle-timeout-sec <N>`:
   ```bash
   yacut preview open <draft.json> --resource-root <dir> --static-html <SKILL_DIR>/assets/preview.html --json
   ```

@@ -59,10 +59,10 @@ Write a Mini Edit Plan (Fast-Path) or Standard Edit Script (Full Director SOP), 
 
 ### Step 4 — Declarative Draft v1 Authoring
 
-- [references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md): exact Draft v1 fields (`graphic`, `matte`/`guide`/`adjustment`, `sizing_mode`, `vector_style`, `json` args) & L1/L2/L3 rules.
-- [references/presets-and-effects.md](references/presets-and-effects.md): workflow/export preset selection, preflight rules, and official `.yafx` parameters.
-- [references/lua-vector-and-shaders.md](references/lua-vector-and-shaders.md): bare-dir plaintext GLSL (Full 450 / Body-Only), Lua 5.4 `CanvasPass` / procedural brushes, multi-outlet `outputs[]`/`exports{}`, and `yacut effect check` / `pack`.
-- [references/recipes.md](references/recipes.md): lazy-load **at most 1 matching recipe** under `references/recipes/*.md`. When iterating on look/framing/volume/keyframes, patch **only L1 `params`**.
+Load only what this edit needs:
+- **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)**: Load when authoring `draft.json` (L3/L2/L1, `graphic`, `matte`/`guide`/`adjustment`, `text_style`, keyframes).
+- **[references/glsl-shaders.md](references/glsl-shaders.md)** / **[references/lua-vector.md](references/lua-vector.md)**: **Only when authoring custom GLSL shaders or Lua 5.4 vector graphics/charts**—YACut embeds **glslang + SPIRV-Cross + Lua 5.4 + Skia**, letting you write custom transitions, filters, multi-pass HDR bloom, procedural charts, HUDs, and multi-outlet mattes from scratch whenever creative needs go beyond standard cuts/titles.
+- **[references/recipes.md](references/recipes.md)**: Lazy-load **at most 1 matching recipe** under `references/recipes/*.md`. When iterating, patch **only L1 `params`**.
 
 ### Step 5 — Offline Validation & Auto-Repair
 
@@ -70,7 +70,7 @@ Write a Mini Edit Plan (Fast-Path) or Standard Edit Script (Full Director SOP), 
 yacut validate draft.json --resource-root . --workflow sdr_rec709 --preset youtube_1080p_sdr --json
 ```
 
-Fix every `error` (and actionable `warning`) in `data.issues[]` via RFC 6901 JSON Pointer `path` until `ok: true` (exit `0`).
+Fix every `error` (and actionable `warning`) in `data.issues[]` via RFC 6901 JSON Pointer `path` until `ok: true` (exit `0`). For non-default HDR/Log/Alpha/mezzanine workflows or preflight compatibility rules, load **[references/presets.md](references/presets.md)**.
 
 ### Step 6 — Representative Composition & Audio Self-Check
 
@@ -81,8 +81,8 @@ Use **[references/inspect/video-inspect.md](references/inspect/video-inspect.md)
 
 ### Step 7 — YACut Review Deck Delivery *(Default Stopping Point — Do NOT Auto-Export)*
 
-Once `draft.json` passes Step 5 and Step 6, **open or refresh YACut Review Deck and STOP there** to hand live preview to the user—**never run `yacut export` automatically unless the user explicitly asks to export**.
-- Load **[references/review-deck.md](references/review-deck.md)** for the exact host delivery commands (`open_preview` MCP vs. `yacut preview open --static-html <SKILL_DIR>/assets/preview.html`, `state.loaded` verification, WorkBuddy/Doubao/browser routing) and the review-note feedback loop (`notes[]` coordinate conversion `x = normX - 0.5, y = normY - 0.5`, patch → validate → reload → clear).
+Once Step 5 & Step 6 pass, **open or refresh YACut Review Deck and STOP**—never run `yacut export` unless explicitly asked.
+- **Load only in Step 7**: **[references/review-deck.md](references/review-deck.md)** for host delivery (`open_preview` MCP vs. `yacut preview open --static-html <SKILL_DIR>/assets/preview.html`, `state.loaded` check) and the review-note feedback loop (`x = normX - 0.5, y = normY - 0.5`, patch → validate → reload → clear).
 
 ### Step 8 — Explicit-Only Final Export (`yacut export`)
 
@@ -92,7 +92,8 @@ Run **only** when the user explicitly confirms export after previewing or explic
 yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709 --preset youtube_1080p_sdr --json
 ```
 
-- Optional overrides: `--width <N>`, `--height <N>`, `--fps <N|N/D>`, `--bitrate <N>`, `--in <ms>` / `--out <ms>`, `--no-video` / `--no-audio`, `--cpu`, and `--subtitles <burn|soft|none>`, `--subtitle-codec <auto|mov_text|srt|ass|vtt>`, `--subtitle-sidecar <none|srt|vtt|ass>`, `--subtitle-tracks <id1,id2>`.
+- **Choosing `--workflow` / `--preset`**: Load **[references/presets.md](references/presets.md)** (and `yacut presets --json`) for SDR/HDR, ProRes/alpha, audio-only, loudness, and FPS inheritance rules.
+- Optional overrides: `--width`/`--height`, `--fps <N|N/D>`, `--bitrate`, `--in`/`--out`, `--no-video`/`--no-audio`, `--cpu`, `--subtitles <burn|soft|none>`, `--subtitle-codec <auto|mov_text|srt|ass|vtt>`, `--subtitle-sidecar <none|srt|vtt|ass>`, `--subtitle-tracks <ids>`.
 - Run `yacut probe out/final.mp4 --json` afterward to verify resolution, FPS, duration, codec, and audio streams.
 
 ---
@@ -117,7 +118,8 @@ yacut export draft.json -o out/final.mp4 --resource-root . --workflow sdr_rec709
 - **[references/craft/aesthetic-guardrails.md](references/craft/aesthetic-guardrails.md)** & **[references/craft/pacing-and-storyboard.md](references/craft/pacing-and-storyboard.md)** — Editorial guardrails, Director Funnel, mixing rules, and 6 genre templates under `references/craft/templates/*.md`.
 - **[references/craft/motion-and-chart-design.md](references/craft/motion-and-chart-design.md)** — Optional design guide for `type: "graphic"` charts, counters, info-cards, 1080p type ladder, and 3-tier spring physics.
 - **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)** — Draft v1 schema, L3/L2/L1 rules, animation syntax, and `validate` error codes.
-- **[references/presets-and-effects.md](references/presets-and-effects.md)** — Workflow/export preset decision guide, preflight rules, and official `.yafx` parameters.
-- **[references/lua-vector-and-shaders.md](references/lua-vector-and-shaders.md)** — Bare-dir plaintext GLSL, Lua 5.4 4-module DSL, `CanvasPass`, multi-outlet `outputs[]`/`exports{}`, and `yacut effect check` / `pack`.
+- **[references/presets.md](references/presets.md)** — Workflow/export preset decision guide, CLI overrides (`--width`/`--height`/`--fps`/`--bitrate`), and preflight rules.
+- **[references/glsl-shaders.md](references/glsl-shaders.md)** — Plaintext `package.json` GLSL shaders (Body-Only / Full 450), multi-pass HDR bloom/post-FX, multi-outlet `outputs[]`/`exports{}`, and `yacut effect check`.
+- **[references/lua-vector.md](references/lua-vector.md)** — Plaintext `package.json` Lua 5.4 4-module vector DSL (`canvas`/`svg`/`text`/`anim`), procedural charts/HUDs, `CanvasPass`, and `yacut effect check`.
 - **[references/long-form-scale.md](references/long-form-scale.md)** — Chunked ASR (`> 5 min`), subagent isolation (`> 10 min` speech), and Python `build_draft.py` (`> 25` clips).
 - **[references/recipes.md](references/recipes.md)** — Lazy-load index for modular Draft v1 recipes (`references/recipes/*.md`).

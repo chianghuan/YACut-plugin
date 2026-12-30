@@ -102,7 +102,9 @@ YACut-plugin/
 │           │   ├── pacing-and-storyboard.md
 │           │   └── templates/
 │           ├── draft-v1-cheat-sheet.md      # Draft v1 schema, L1/L2/L3, coordinates & validation error fixes
-│           ├── presets-and-effects.md       # 5 Workflows, 17 Presets, `.yafx` index & custom `.yafx` authoring spec
+│           ├── presets.md                   # 5 Workflows, 17 Export Presets, CLI overrides & Preflight rules
+│           ├── glsl-shaders.md              # Plaintext `package.json` GLSL shaders, multi-pass & multi-outlet mattes
+│           ├── lua-vector.md                # Lua 5.4 4-module vector DSL, Skia brushes & `CanvasPass` spec
 │           ├── long-form-scale.md           # Long-form & >25-clip playbook (<=5 min chunked ASR, subagents & Python builder)
 │           ├── recipes.md                   # Lazy-load recipe routing index
 │           └── recipes/                     # 5 modular on-demand Edit Script + Draft v1 recipes
@@ -160,10 +162,10 @@ This runs:
 ### 1. Core Skill & References (`skills/yacut-editor/`)
 - [x] **`SKILL.md` & `references/craft/`**: Unified 8-step single-entry editing workflow with bundled `YACut-craft` (3-zone framed vertical layout, `scale <= 1.8x` ceiling, fast/full 6-step Director Funnel, 6 industry templates, subject-readability veto gates, and complete CLI Review Deck manual).
 - [x] **`references/draft-v1-cheat-sheet.md`**: Draft v1 schema cheat sheet (asset types, relative POSIX paths, 3 coordinate systems, L1/L2/L3 boundaries, rich-text `spans`/local `.yafx`, and `validate` error fixes).
-- [x] **`references/presets-and-effects.md`**: 5 Workflow Presets, 17 Export Presets, Preflight compatibility matrix, 6 official external `.yafx` parameter tables, and full custom `.yafx` multi-texture / GLSL 450 / Lua 5.4 multi-pass authoring spec.
+- [x] **`references/presets.md`, `glsl-shaders.md` & `lua-vector.md`**: 5 Workflow Presets, 17 Export Presets, Preflight compatibility matrix, and plaintext `package.json` GLSL 450 / Lua 5.4 vector & multi-pass authoring specs.
 - [x] **`references/recipes.md`, `references/recipes/` & `references/long-form-scale.md`**: Modular lazy-loaded Edit Script + Draft v1 recipes (talking-head silence trim, 9:16 vertical titles + local neon + SRT, beat-synced montage, Log IDT grading, alpha export) plus the long-form scaling playbook (`<= 5 min` chunked ASR, subagent isolation, and deterministic Python assembly for `> 25` clips).
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
-- [x] **Inline GLSL Shader Authoring (`YACut-cli` P0-2)**: Integrated `inline_effect` runtime compilation and `yacut effect check` / `yacut effect pack` guidance (see `references/lua-vector-and-shaders.md`).
+- [x] **Plaintext GLSL Shader & Lua Vector Authoring (`YACut-cli` P0-2)**: Integrated bare-directory `package.json` GLSL/Lua authoring and `yacut effect check` guidance (see `references/glsl-shaders.md` & `references/lua-vector.md`).
 - [ ] **External `subtitle` Track Partial Effects (coordinated with `YACut-cli` Subtitle Phase 2)**: Extend external `.srt` / `.asr.json` subtitle tracks beyond track-global `text_style` to support per-cue / keyword `spans[]` and partial-span `[start, end)` `.yafx` effect overrides (TODO).
 
 ### 2. Prerequisites, Testing & Packaging

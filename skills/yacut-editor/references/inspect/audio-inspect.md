@@ -29,10 +29,13 @@ Do **not** search for local third-party `whisper` CLIs. Check for existing `.srt
 
 ```bash
 yacut extract-audio media/clip.mp4 -o work/clip_16k.wav --preset audio_asr_16k_wav --json
+# Also accepts a multi-track draft.json to export its rendered audio mix:
+yacut extract-audio draft.json --resource-root . -o work/mix.wav --json
 # Optional custom overrides: --sample-rate <Hz> --channels <1|2>
 ```
 
-Save word-level timestamps as YACut-native `.asr.json` (reference in `draft.json` `assets{}` with `"kind": "subtitle"` or inline via `clip.words[]`):
+Save word-level timestamps as an external YACut-native `.asr.json` (reference in `draft.json` `assets{}` with `"kind": "subtitle"`).
+- **Schema distinction**: External `.asr.json` files accept either `"word"` or `"text"` on word entries, whereas **inline Draft v1 `clip.words[]` strictly requires `"text"`** (using `"word"` inside `clip.words[]` fails `validate` with `UNKNOWN_FIELD` + `INVALID_SUBTITLE_WORD`):
 ```json
 {
   "language": "en",

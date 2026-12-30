@@ -101,7 +101,9 @@ YACut-plugin/
 │           │   ├── pacing-and-storyboard.md
 │           │   └── templates/
 │           ├── draft-v1-cheat-sheet.md      # Draft v1 Schema、L1/L2/L3 边界、坐标系与校验错误速查
-│           ├── presets-and-effects.md       # 5 档工作流、17 档导出预设、内置/动态按需 `.yafx` 编写规范
+│           ├── presets.md                   # 5 档工作流、17 档导出预设、CLI 覆盖参数与 Preflight 兼容矩阵
+│           ├── glsl-shaders.md              # 明文 `package.json` GLSL 着色器、多 Pass 与多出口蒙版规范
+│           ├── lua-vector.md                # Lua 5.4 四模块矢量 DSL、Skia 画刷与 `CanvasPass` 规范
 │           ├── long-form-scale.md           # 长视频/多切片规模化手册（5 分钟分窗 ASR、子 Agent 隔离、确定性组装脚本）
 │           ├── recipes.md                   # 按需懒加载 Recipe 路由索引
 │           └── recipes/                     # 5 套独立按场景加载的 Edit Script + Draft v1 范例
@@ -159,10 +161,10 @@ npm run release
 ### 1. 核心 Skill 与参考文档（`skills/yacut-editor/`）
 - [x] **`SKILL.md` & `references/craft/`**：完成 8 步统一入口剪辑闭环与内置 `YACut-craft`（双向画幅完整性与 `scale <= 1.8x`、快慢分流与六步导演漏斗、6 套行业模板、主体可读性一票否决及全平台 Review Deck CLI 规范）。
 - [x] **`references/draft-v1-cheat-sheet.md`**：完成 Draft v1 Schema 速查表（资产类型、相对 POSIX 路径、三套时间坐标系、L1/L2/L3 边界、富文本 `spans`/局部 `.yafx`、`validate` 错误码速查）。
-- [x] **`references/presets-and-effects.md`**：补全 5 档 Workflow Preset、17 档 Export Preset、Preflight 兼容矩阵、6 个官方外部 `.yafx` 参数表及动态按需 `.yafx`（多路纹理输入 / GLSL 450 / Lua 5.4 多 Pass）编写契约。
+- [x] **`references/presets.md`、`glsl-shaders.md` & `lua-vector.md`**：补全 5 档 Workflow Preset、17 档 Export Preset、Preflight 兼容矩阵，以及明文 `package.json` GLSL 450 / Lua 5.4 矢量与多 Pass 特效编写规范。
 - [x] **`references/recipes.md`、`references/recipes/` & `references/long-form-scale.md`**：拆分按需懒加载的 5 套高频剪辑 Recipe（口播去气口粗剪、9:16 竖屏花字+局部霓虹+SRT、卡点转场混剪、Log IDT 调色、透明视频导出），并补充长视频分窗听译与 `> 25` 切片确定性 Python 组装器手册。
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**：精简并定稿常驻安全与工作流护栏规则（含 Cursor `.mdc` 规则）。
-- [x] **（联动 `YACut-cli` P0-2）实时内联 Shader 创作流**：已接入 `inline_effect`（GLSL 450 运行时编译）与 `yacut effect check` / `yacut effect pack` 指导（详见 `references/lua-vector-and-shaders.md`）。
+- [x] **（联动 `YACut-cli` P0-2）实时内联 Shader 与 Lua 矢量创作流**：已接入明文 `package.json` GLSL/Lua 特效包与 `yacut effect check` 指导（详见 `references/glsl-shaders.md` 与 `references/lua-vector.md`）。
 - [ ] **（后续联动 `YACut-cli` 字幕 Phase 2）外挂 `subtitle` 轨局部特效支持**：在现有整轨全局 `text_style` 基础上，支持对外挂 `.srt` / `.asr.json` 字幕按句/词或关键词声明局部 `spans[]` 与局部 `[start, end)` `.yafx` 特效覆盖（未完成）。
 
 ### 2. 前置分发、测试与打包

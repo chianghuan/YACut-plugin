@@ -70,11 +70,13 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 - `transitions`: `array<Transition>` (`video` tracks only)
 - `matte` (`video` tracks only, default `null`): cross-track or multi-outlet matte binding (acyclic; cycle triggers `MATTE_DEPENDENCY_CYCLE`):
   - Track reference: `{ "track": "<video_track_id>", "mode"?: "alpha" | "inv_alpha" | "luma" | "inv_luma", "port"?: int | string }`
-  - Direct effect multi-outlet reference: `{ "from_effect": "<clip_effect_id>", "port"?: int | string, "mode"?: "alpha" | "inv_alpha" | "luma" | "inv_luma" }` (`track` and `from_effect` are mutually exclusive; `mode` defaults to `"alpha"`, `port` defaults to `0`, e.g. `"port": "mask"`).
+  - Direct effect multi-outlet reference: `{ "from_effect": "<clip_effect_id>", "port"?: int | string, "mode"?: "alpha" | "inv_alpha" | "luma" | "inv_luma" }` (`track` and `from_effect` are mutually exclusive; `mode` defaults to `"alpha"`, `port` accepts a port name string or 0-based integer index, default `0`, e.g. `"port": "mask"`).
+  - **Hard exclusions**: `matte` cannot be attached to an `adjustment: true` track, cannot reference an `adjustment: true` track or an effect on one, and cannot self-reference.
 - `guide` (`video` tracks only, `bool`, default `false`): when `true`, track acts purely as a hidden matte source and is not composited directly. Mutually exclusive with `adjustment`.
-- `adjustment` (`video` tracks only, `bool`, default `false`): when `true`, composites and grades all layers below it using `effects[]` (optionally scoped to `[start, end)` intervals via `"type": "adjustment"` clips). Mutually exclusive with `guide`.
+- `adjustment` (`video` tracks only, `bool`, default `false`): when `true`, composites and grades all layers below it using `effects[]`. If `clips[]` is omitted, the compiler auto-generates a full-timeline `__track_adjustment__` layer; add `"type": "adjustment"` clips to scope effects to `[start, end)` intervals. Mutually exclusive with `guide`.
 - `effects`: `array<TrackEffect>` (`{ "id": string, "asset": string, "kind"?: "filter" }`, valid on `adjustment: true` video tracks only).
-- Subtitle-track optional fields: `asset` (references `kind: "subtitle"` asset), `language`, `default`, `forced`, `sdh`, `offset_ms`, `source_in_ms`
+- Subtitle-track optional fields: `asset` (references `kind: "subtitle"` asset), `language`, `default` (at most one track may set `default: true`, else `MULTIPLE_DEFAULT_SUBTITLE_TRACKS`), `forced`, `sdh`, `offset_ms` (signed integer ms — shifts external subtitle cues earlier/later for timeline alignment), `source_in_ms` (non-negative integer ms — trims leading external cues).
+- *(Tip: `yacut extract-audio draft.json --resource-root . -o out.wav` also accepts a multi-track `draft.json` directly.)*
 
 ### Clip Fields
 | Field | Required For | Default | Notes |
@@ -93,6 +95,8 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 | `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. Supported on `video`/`image`/`text`/`graphic` clips (`graphic` also supports `transitions[]`). `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
 
 ### Transition Fields (`video` tracks only)
+> No hardcoded built-in transitions exist—omitted or unavailable `asset` falls back cleanly to a hard cut. Inspect any existing project `.yafx` or bare effect directory's real parameters via `yacut effect check <path> --json`.
+
 | Field | Required | Default | Notes |
 | :--- | :---: | :--- | :--- |
 | `id` | Yes | — | Unique transition ID (bind args in `params.effects[id]`) |
@@ -109,17 +113,20 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 
 ### `params.tracks.<track_id>`
 - `volume` (`AnimDouble`, default `1.0`, `>= 0.0`), `mute` (`bool`, default `false`)
-- Subtitle tracks: `text_style`, `subtitle_position` (`anchor_preset`, `margin_x`, `margin_y`, `offset_x`, `offset_y`)
+- Subtitle tracks: `text_style`, `subtitle_position` (`anchor_preset`, `margin_x` / `margin_y` in **`[0.0, 0.49]`** hard range, `offset_x`, `offset_y`)
 
 ### `params.clips.<track_id/clip_id | clip_id>`
-Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, and `video`-track `text` clips:
+Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, `graphic`, `audio`, and `video`-track `text` clips:
 - **Geometry**: `x`, `y` (normalized canvas offset), `scale` (uniform shorthand), `scale_x`, `scale_y`, `rotation` (clockwise degrees), `anchor_x`, `anchor_y` (default `0.5`), `flip_x`, `flip_y` (`bool`).
-  - **Unified center-anchor scaling**: `scale`, `flip_*`, and `rotation` all pivot around `(anchor_x, anchor_y)` (default `(0.5, 0.5)` center of the fitted rect) on `video`, `image`, and `text` clips alike. Setting `scale: 1.12` (or `1.78` cover crop) with `x: 0.0, y: 0.0` keeps the frame centered automatically; for corner PiP (`scale = s < 1`), offset from center (`x = ±(0.5 - s * 0.5 - margin)`) or set `anchor_x: 0.0, anchor_y: 0.0`.
+  - **Unified center-anchor scaling**: `scale`, `flip_*`, and `rotation` all pivot around `(anchor_x, anchor_y)` (default `(0.5, 0.5)` center of the fitted rect) on `video`, `image`, `graphic`, and `text` clips alike. Setting `scale: 1.12` (or `1.78` cover crop) with `x: 0.0, y: 0.0` keeps the frame centered automatically; for corner PiP (`scale = s < 1`), offset from center (`x = ±(0.5 - s * 0.5 - margin)`) or set `anchor_x: 0.0, anchor_y: 0.0`.
 - **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`), `sizing_mode` (`"native_size"` | `"fit_canvas"` | `null`; when omitted/`null`, defaults to `"native_size"` for `.svg`/`.lot` and `graphic` packages declaring `manifest.view_box`, else `"fit_canvas"`)
 - **Vector Style (`graphic` / vector clips, L1 only)**: `vector_style` — declarative SVG trim-path (`trim_start`, `trim_end`, `trim_offset` as `AnimDouble`) plus `global` and per-element `overrides["#id"]` (or direct `"#id"` keys) supporting `fill`, `stroke` (`#RRGGBB[AA]` / `[r,g,b,a]` / `rgba` keyframes), `stroke_width`, `opacity` (`AnimDouble`), and `visible` (`bool`).
 - **Graphic Args (`graphic` clips, L1 only)**: `args` — map of named graphic arguments supporting all 9 `AnimValue` types (clip-local ms keyframes) **plus** non-animatable structured JSON data via `{"type": "json", "value": <any_json>}` (or raw JSON object/array; lossless round-trip, keyframes forbidden).
-- **Audio** (non-`image` / non-`graphic`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
-- **Text (`text` clips)**: `text_style` (`font_asset`, `font_size`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_radius`, `background_padding_x/y`, `align`, `line_height`, `spans[]`, `animators[]`). Colors use `#RRGGBBAA` hex strings.
+- **Audio** (`video` and `audio` clips; non-`image` / non-`graphic`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
+- **Text (`text` clips & subtitle tracks)**: `text_style` (colors use `#RRGGBBAA` hex strings):
+  - **Typography & Layout**: `text` (L1 hot-override copy without L2 recompile), `font_asset`, `font_family`, `font_size`, `font_weight` (`100–900`), `italic`, `underline`, `strikethrough`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_mode`, `background_radius`, `background_padding` (or `background_padding_x`/`_y`), `align`, `line_height`, `letter_spacing`, `direction`, `writing_mode`, `box_width` / `box_height` (`[0, 1]` normalized auto-wrap box), `wrap_mode` (`"auto_wrap"|"no_wrap"`), `max_lines`, `overflow` (`"visible"|"clip"|"shrink_to_fit"`), `min_font_size` (auto-shrink on overflow), `reference_white_nits` (HDR text luminance).
+  - **Rich `spans[]`** (UTF-32 `[start, end)` overrides): `color`, `font_size`, `font_size_scale`, `font_weight`, `italic`, `underline`, `strikethrough`, `font_asset`, `font_family`, `stroke_color`, `stroke_width`, `background_color`, `baseline_offset`.
+  - **Declarative `animators[]`** (per-grapheme/word/line motion): `preset`, `unit` (`"grapheme"|"word"|"line"`), `order_space` (`"logical"|"visual"`), `scope` (`"text"|"line"`), `phase` (`"in"|"out"|"range"|"loop"`), `order` (`"forward"|"reverse"|"center_out"|"random"`), `easing` (**6 easings only—forbids `"handles"`**), `duration_ms`, `delay_ms`, `start_ms`, `end_ms`, `period_ms`, `overlap`, `offset_x`/`y`, `scale_x`/`y`, `rotation_deg`, `opacity`, `tracking_offset`, `color`.
 
 ### `params.effects.<effect_id | transition_id>`
 - `bypass` (`bool`, default `false`)
@@ -138,7 +145,7 @@ Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to
 - **`AnimDouble`**: either a plain number (`0.85`) or `{ "keyframes": [ { "t": 0, "v": 0.0, "easing": "ease_out" }, { "t": 500, "v": 1.0 } ] }`.
 - **`AnimValue`** (effect `args`): plain literal (`number`/`bool`/`string`/`[r,g,b,a]`) or `{ "type": "<type>", "value": ... }` / `{ "type": "<type>", "keyframes": [...] }`.
   - Valid `type`: `"f64"`, `"i64"`, `"bignumber"`, `"bool"`, `"vec2"`, `"vec3"`, `"vec4"`, `"rgba"`, `"string"`.
-- **Easing (`easing` / `interp`, default `"linear"`)**: `"linear"`, `"hold"`, `"ease_in"`, `"ease_out"`, `"ease_in_out"`, `"bezier"` (with `"ease": [x1, y1, x2, y2]`), `"handles"` (with `"in_handle"`/`"out_handle": [dt, dv]`).
+- **Easing (`easing` / `interp`, default `"linear"`)**: `"linear"`, `"hold"`, `"ease_in"`, `"ease_out"`, `"ease_in_out"`, `"bezier"` (with `"ease": [x1, y1, x2, y2]`), `"handles"` (with `"in_handle"`/`"out_handle": [dt, dv]`; note: `text_style.animators[].easing` forbids `"handles"` and allows only the first 6).
 - Timestamps `t` must be **monotonically non-decreasing**.
 
 ---
@@ -173,4 +180,6 @@ Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to
 | `MISSING_FONT_ASSET` | error | `--strict-portable` requires explicit `kind: "font"` in `assets{}` | Declare a `.ttf/.otf/.ttc` font in `assets{}` (or omit `--strict-portable` to use built-in OFL `Inter` + `Noto Sans SC`) |
 | `FONT_MISSING_GLYPHS` | error | No available font (draft + built-in OFL defaults + OS system fonts) covers character(s) | Bind a font covering those characters in `assets{}` (`kind: "font"`) |
 | `INVALID_FONT_FILE` | error | Font file unreadable or corrupt under FreeType/HarfBuzz | Point `assets.<font_id>.path` to a valid `.ttf/.otf/.ttc/.woff` file |
+| `UNSUPPORTED_FONT_FORMAT` | error | Unsupported font container/extension | Convert or replace with `.ttf`, `.otf`, `.ttc`, `.otc`, or `.woff` |
 | `system_font_fallback_used` | warning | Characters resolved via local OS system font instead of draft/built-in OFL fonts | Bundle a SIL OFL-1.1 `kind: "font"` asset if cross-OS determinism or commercial certainty is needed |
+| `font_not_bundled` / `font_license_warning` / `font_redistribution_restricted` | warning | Font portability or commercial license notice | Bundle an OFL font or set `license_ack: true` on `assets.<font_id>` when licensed |
