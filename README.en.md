@@ -108,9 +108,12 @@ YACut-plugin/
 │           ├── long-form-scale.md           # Long-form & >25-clip playbook (<=5 min chunked ASR, subagents & Python builder)
 │           ├── recipes.md                   # Lazy-load recipe routing index
 │           └── recipes/                     # 5 modular on-demand Edit Script + Draft v1 recipes
+├── docs/
+│   └── skill_parity_audit.md                # CLI/Draft v1/effect parity audit, Skill compression baseline & multimodal backlog
 ├── examples/
 │   └── README.md                            # Reproducible reviewer test cases (TODO)
 └── scripts/
+    ├── check-skills.mjs                     # Zero-dependency Skill CI gate (frontmatter, size, bijection, DRY, Craft sync)
     ├── package-release.py                   # Cross-platform manifest validator, external-skill resolver & ZIP packager
     └── package-release.sh                   # POSIX wrapper delegating to scripts/package-release.py
 ```
@@ -166,6 +169,8 @@ This runs:
 - [x] **`references/recipes.md`, `references/recipes/` & `references/long-form-scale.md`**: Modular lazy-loaded Edit Script + Draft v1 recipes (talking-head silence trim, 9:16 vertical titles + local neon + SRT, beat-synced montage, Log IDT grading, alpha export) plus the long-form scaling playbook (`<= 5 min` chunked ASR, subagent isolation, and deterministic Python assembly for `> 25` clips).
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
 - [x] **Plaintext GLSL Shader & Lua Vector Authoring (`YACut-cli` P0-2)**: Integrated bare-directory `package.json` GLSL/Lua authoring and `yacut effect check` guidance (see `references/glsl-shaders.md` & `references/lua-vector.md`).
+- [x] **`scripts/check-skills.mjs` (`npm run check:skills`) Skill Quality Gate**: Automated frontmatter safety, `SKILL.md` size budget (`10.50 KiB`), `25/25` reference link bijection, cross-file DRY checks, and byte-for-byte `YACut-craft` sync parity (`0 error, 0 warning`; see [`docs/skill_parity_audit.md`](docs/skill_parity_audit.md)).
+- [ ] **Multimodal Context & Contact-Sheet Slimming (coordinated with `YACut-cli`)**: Optimize contact-sheet cell resolution/JPEG token budget, standardize one-read timecode notes reuse with affected-timestamp-only re-inspection, and isolate heavy media triage/ASR/verification in subagents (TODO).
 - [ ] **External `subtitle` Track Partial Effects (coordinated with `YACut-cli` Subtitle Phase 2)**: Extend external `.srt` / `.asr.json` subtitle tracks beyond track-global `text_style` to support per-cue / keyword `spans[]` and partial-span `[start, end)` `.yafx` effect overrides (TODO).
 
 ### 2. Prerequisites, Testing & Packaging

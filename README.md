@@ -107,9 +107,12 @@ YACut-plugin/
 │           ├── long-form-scale.md           # 长视频/多切片规模化手册（5 分钟分窗 ASR、子 Agent 隔离、确定性组装脚本）
 │           ├── recipes.md                   # 按需懒加载 Recipe 路由索引
 │           └── recipes/                     # 5 套独立按场景加载的 Edit Script + Draft v1 范例
+├── docs/
+│   └── skill_parity_audit.md                # CLI/Draft v1/特效一致性审计、Skill 瘦身基线与多模态上下文优化待办
 ├── examples/
 │   └── README.md                            # 可复现审核与评测用例套件（TODO）
 └── scripts/
+    ├── check-skills.mjs                     # 零依赖 Skill CI 质量门禁（Frontmatter / 体积 / 链接双射 / DRY / Craft 同步）
     ├── package-release.py                   # 跨平台清单校验、外部技能解析与干净 ZIP 打包器
     └── package-release.sh                   # POSIX 封装脚本（转发调用 scripts/package-release.py）
 ```
@@ -165,6 +168,8 @@ npm run release
 - [x] **`references/recipes.md`、`references/recipes/` & `references/long-form-scale.md`**：拆分按需懒加载的 5 套高频剪辑 Recipe（口播去气口粗剪、9:16 竖屏花字+局部霓虹+SRT、卡点转场混剪、Log IDT 调色、透明视频导出），并补充长视频分窗听译与 `> 25` 切片确定性 Python 组装器手册。
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**：精简并定稿常驻安全与工作流护栏规则（含 Cursor `.mdc` 规则）。
 - [x] **（联动 `YACut-cli` P0-2）实时内联 Shader 与 Lua 矢量创作流**：已接入明文 `package.json` GLSL/Lua 特效包与 `yacut effect check` 指导（详见 `references/glsl-shaders.md` 与 `references/lua-vector.md`）。
+- [x] **`scripts/check-skills.mjs`（`npm run check:skills`）Skill 质量门禁**：自动校验 Frontmatter 安全、`SKILL.md` 体积预算（10.50 KiB）、25/25 参考文档链接双射、跨文件 DRY 重复度与 `YACut-craft` 逐字节同步（`0 error, 0 warning`，详见 [`docs/skill_parity_audit.md`](docs/skill_parity_audit.md)）。
+- [ ] **（后续联动 `YACut-cli`）多模态上下文与接触表瘦身**：优化接触表默认分辨率与 JPEG 压缩预算、固化“接触表一次阅读 + 文字时间码复用 + 仅复检受影响时间戳”规范，并将重型素材初筛/ASR/审片进一步下沉至子 Agent 隔离上下文（未完成）。
 - [ ] **（后续联动 `YACut-cli` 字幕 Phase 2）外挂 `subtitle` 轨局部特效支持**：在现有整轨全局 `text_style` 基础上，支持对外挂 `.srt` / `.asr.json` 字幕按句/词或关键词声明局部 `spans[]` 与局部 `[start, end)` `.yafx` 特效覆盖（未完成）。
 
 ### 2. 前置分发、测试与打包
