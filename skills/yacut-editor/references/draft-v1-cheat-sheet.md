@@ -8,9 +8,9 @@ Quick reference for authoring and repairing YACut Draft v1 JSON. Aligned with `d
 
 | Layer | JSON Section | Runtime Cost | What Belongs Here |
 | :---: | :--- | :--- | :--- |
-| **L3** | `canvas`, `assets` | 10–100 ms (re-open files / bake IDT LUT) | Canvas dimensions, asset paths, `idt` 3D LUTs, `color_override`, fonts, external subtitles |
-| **L2** | `tracks[]` (`clips[]`, `effects[]`, `transitions[]`) | 0.1–1 ms (recompile timeline, keep warm decoders) | Cut points, `speed`, `reversed`, `preserve_pitch`, `has_audio`, adding/removing `.yafx` effects & transitions |
-| **L1** | `params` (`tracks`, `clips`, `effects`) | < 0.05 ms (atomic hot update) | `x`/`y`/`scale`/`rotation`/`opacity`/`crop_*`/`flip_*`/`blend_mode`, `volume`/`mute`/`fade_in`/`fade_out`, `text_style`, `bypass`, effect `args`, keyframes |
+| **L3** | `canvas`, `assets` | 10–100 ms (re-open files / bake IDT LUT) | Canvas dimensions, asset paths (including unpacked bare effect dirs with auto `FsStamp -> SHA-256` hot-reload), `idt` 3D LUTs, `color_override`, fonts, external subtitles |
+| **L2** | `tracks[]` (`clips[]`, `effects[]`, `transitions[]`, `matte`) | 0.1–1 ms (recompile timeline, keep warm decoders) | Cut points, `speed`, `reversed`, `preserve_pitch`, `has_audio`, `generator`/`adjustment` clips, `tracks[].matte` / `guide` / `adjustment`, adding/removing `.yafx` effects & transitions |
+| **L1** | `params` (`tracks`, `clips`, `effects`) | < 0.05 ms (atomic hot update) | `x`/`y`/`scale`/`rotation`/`opacity`/`crop_*`/`flip_*`/`blend_mode`, `sizing_mode`, `vector_style`, generator `args` (incl. `"type": "json"`), `volume`/`mute`/`fade_in`/`fade_out`, `text_style`, `bypass`, effect `args`, keyframes |
 
 > When iterating on look, framing, volume, or animation after the initial draft, patch **only L1 `params`**. Setting a `params` field to `null` resets it to its default.
 
@@ -38,12 +38,12 @@ Quick reference for authoring and repairing YACut Draft v1 JSON. Aligned with `d
 
 ## 3. Assets (`assets.<asset_id>`)
 
-Values may be a **relative POSIX path string** shorthand (`"a1": "media/clip.mp4"`) or an **object**:
+Draft v1 is **100% pure path-based** (no inline GLSL/Lua/SVG inside `draft.json`). Values may be a **relative POSIX path string** shorthand (`"a1": "media/clip.mp4"`, `"gen1": "effects/callout"`) or an **object**:
 
 | Field | Type | Default | Allowed Values / Notes |
 | :--- | :--- | :--- | :--- |
-| `path` | `string` (required) | — | Relative POSIX path from `--resource-root`. **No leading `/`, no `\`, no drive letters (`C:`)**. `../` allowed. |
-| `kind` | `string` | `"media"` | `"media"`, `"font"`, `"subtitle"` |
+| `path` | `string` (required) | — | Relative POSIX path from `--resource-root`. **No leading `/`, no `\`, no drive letters (`C:`)**. For `kind: "media"`, accepts media files (`../` allowed), `.svg`/`.lot` vector files, `.yafx` archives, and **unpacked bare effect directories** (must reside inside `--resource-root` with no `..`/symlink escape, contain `manifest.json` or `package.json`, and auto hot-reload via `FsStamp -> reload_from_path() -> SHA-256`). `font` / `subtitle` must point to regular files. |
+| `kind` | `string` | `"media"` | `"media"` (video/audio/image/vector/`.yafx`/bare effect dir), `"font"`, `"subtitle"` |
 | `font_family` | `string` | `null` | Optional logical family name (`kind: "font"`) |
 | `face_index` | `integer` | `0` | Sub-face index inside `.ttc`/`.otc` (`kind: "font"`) |
 | `license_ack` | `boolean` | `false` | Acknowledge commercial font license (`kind: "font"`, suppresses `font_license_warning`) |
@@ -68,23 +68,29 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 - `kind` (required): `"video"`, `"audio"`, or `"subtitle"`
 - `clips`: `array<Clip>` (default `[]`)
 - `transitions`: `array<Transition>` (`video` tracks only)
+- `matte` (`video` tracks only, default `null`): cross-track or multi-outlet matte binding (acyclic; cycle triggers `MATTE_DEPENDENCY_CYCLE`):
+  - Track reference: `{ "track": "<video_track_id>", "mode"?: "alpha" | "inv_alpha" | "luma" | "inv_luma", "port"?: int | string }`
+  - Direct effect multi-outlet reference: `{ "from_effect": "<clip_effect_id>", "port"?: int | string, "mode"?: "alpha" | "inv_alpha" | "luma" | "inv_luma" }` (`track` and `from_effect` are mutually exclusive; `mode` defaults to `"alpha"`, `port` defaults to `0`, e.g. `"port": "mask"`).
+- `guide` (`video` tracks only, `bool`, default `false`): when `true`, track acts purely as a hidden matte source and is not composited directly. Mutually exclusive with `adjustment`.
+- `adjustment` (`video` tracks only, `bool`, default `false`): when `true`, composites and grades all layers below it using `effects[]` (optionally scoped to `[start, end)` intervals via `"type": "adjustment"` clips). Mutually exclusive with `guide`.
+- `effects`: `array<TrackEffect>` (`{ "id": string, "asset": string, "kind"?: "filter" }`, valid on `adjustment: true` video tracks only).
 - Subtitle-track optional fields: `asset` (references `kind: "subtitle"` asset), `language`, `default`, `forced`, `sdh`, `offset_ms`, `source_in_ms`
 
 ### Clip Fields
 | Field | Required For | Default | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | All | — | Unique within track (recommended unique across draft) |
-| `type` | All | — | `video` track: `"video"` \| `"image"` \| `"text"`; `audio` track: `"audio"`; `subtitle` track: `"text"` |
-| `asset` | `video`, `audio`, `image` | omit on `text` | Must match a key in top-level `assets{}` |
+| `type` | All | — | `video` track: `"video"` \| `"image"` \| `"text"` \| `"generator"` \| `"adjustment"` (on `adjustment: true` track); `audio` track: `"audio"`; `subtitle` track: `"text"` |
+| `asset` | `video`, `audio`, `image`, `generator` | omit on `text`/`adjustment` | Must match a key in top-level `assets{}` (`generator` accepts `.svg`, `.lot`/`.json`, `.yafx`, bare effect dir, or registered `package_id`; legacy `"image"` `.svg` and `"video"` `.json` remain supported) |
 | `layer` | No | track index (`0` for audio) | Compositing z-order (`uint32`) |
 | `timeline` | All | — | `{ "start": int >= 0, "end": int > start }` — half-open `[start, end)` in **timeline ms** |
-| `source` | `video`, `audio` | omit on `image`/`text` | `{ "in": int >= 0 }` — **omit `source.out`**; end is auto-derived as `in + (end - start) * speed` |
+| `source` | `video`, `audio` | omit on `image`/`text`/`generator`/`adjustment` | `{ "in": int >= 0 }` — **omit `source.out`**; end is auto-derived as `in + (end - start) * speed`. Optional on `generator` (e.g., Lottie seek/speed). |
 | `speed` | No | `1.0` | `> 0.0` (recommended `[0.25, 4.0]`; outside emits warning) |
-| `reversed` | No | `false` | Reverse playback (`video`/`audio`) |
+| `reversed` | No | `false` | Reverse playback (`video`/`audio`/Lottie `generator`) |
 | `preserve_pitch` | No | `true` | WSOLA pitch preservation when `speed != 1.0` |
-| `has_audio` | No | `true` | `video` clips only; set `false` to mute embedded audio (e.g., B-roll) |
+| `has_audio` | No | `true` | `video` clips only; set `false` to mute embedded audio (`generator` clips are always mute) |
 | `text`, `font_asset`, `font_family`, `words[]` | `text` clips | — | Text content & font binding |
-| `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
+| `effects[]` | No (`video` track only) | `[]` | `{ "id": string, "asset": string, "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`. Supported on `video`/`image`/`text`/`generator` clips (`generator` also supports `transitions[]`). `start`/`end` are 0-based **UTF-32 code-point** half-open indices `[start, end)` valid **only on `text` clips**; omit `start`/`end` for whole-clip `.yafx`. |
 
 ### Transition Fields (`video` tracks only)
 | Field | Required | Default | Notes |
@@ -109,8 +115,10 @@ Tracks are composited bottom-to-top in array order (or explicitly by `clip.layer
 Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to `video`, `image`, and `video`-track `text` clips:
 - **Geometry**: `x`, `y` (normalized canvas offset), `scale` (uniform shorthand), `scale_x`, `scale_y`, `rotation` (clockwise degrees), `anchor_x`, `anchor_y` (default `0.5`), `flip_x`, `flip_y` (`bool`).
   - **Unified center-anchor scaling**: `scale`, `flip_*`, and `rotation` all pivot around `(anchor_x, anchor_y)` (default `(0.5, 0.5)` center of the fitted rect) on `video`, `image`, and `text` clips alike. Setting `scale: 1.12` (or `1.78` cover crop) with `x: 0.0, y: 0.0` keeps the frame centered automatically; for corner PiP (`scale = s < 1`), offset from center (`x = ±(0.5 - s * 0.5 - margin)`) or set `anchor_x: 0.0, anchor_y: 0.0`.
-- **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`)
-- **Audio** (non-`image`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
+- **Appearance**: `opacity` (`[0.0, 1.0]`), `crop_left`, `crop_right`, `crop_top`, `crop_bottom` (`[0.0, 1.0)`, opposite pairs must sum `< 1.0`), `blend_mode` (`"normal"`/`"source_over"`, `"add"`, `"multiply"`, `"screen"`, `"overlay"`, `"soft_light"`), `sizing_mode` (`"native_size"` | `"fit_canvas"` | `null`; when omitted/`null`, defaults to `"native_size"` for `.svg`/`.lot` and generators declaring `manifest.view_box`, else `"fit_canvas"`)
+- **Vector Style (`generator` / vector clips, L1 only)**: `vector_style` — declarative SVG trim-path (`trim_start`, `trim_end`, `trim_offset` as `AnimDouble`) plus `global` and per-element `overrides["#id"]` (or direct `"#id"` keys) supporting `fill`, `stroke` (`#RRGGBB[AA]` / `[r,g,b,a]` / `rgba` keyframes), `stroke_width`, `opacity` (`AnimDouble`), and `visible` (`bool`).
+- **Generator Args (`generator` clips, L1 only)**: `args` — map of named generator arguments supporting all 9 `AnimValue` types (clip-local ms keyframes) **plus** non-animatable structured JSON data via `{"type": "json", "value": <any_json>}` (or raw JSON object/array; lossless round-trip, keyframes forbidden).
+- **Audio** (non-`image` / non-`generator`): `volume` (`>= 0.0`, **linear amplitude multiplier**: `1.0 = 0 dB`, `0.50 ≈ -6 dB`, `0.25 ≈ -12 dB`, `0.125 ≈ -18 dB`, `0.05 ≈ -26 dB`; author BGM ducking with clip-local ms `keyframes`), `mute` (`bool`), `fade_in`, `fade_out` (integer ms `>= 0`)
 - **Text (`text` clips)**: `text_style` (`font_asset`, `font_size`, `color`, `stroke_color`, `stroke_width`, `shadow_*`, `background_color`, `background_radius`, `background_padding_x/y`, `align`, `line_height`, `spans[]`, `animators[]`). Colors use `#RRGGBBAA` hex strings.
 
 ### `params.effects.<effect_id | transition_id>`
@@ -144,10 +152,13 @@ Scoped key `"track_id/clip_id"` takes priority over flat `"clip_id"`. Applies to
 | `INVALID_CANVAS_DIMENSION` | error | Non-positive or out-of-range pixel size | Use positive even integers |
 | `INVALID_CANVAS_PRESET` / `INVALID_CANVAS_ASPECT` | error | Unknown preset or malformed aspect | Use `480p`/`720p`/`1080p`/`1440p`/`2160p` and `"W:H"` |
 | `DUPLICATE_TRACK_ID` / `DUPLICATE_CLIP_ID` | error | Duplicate ID | Assign unique IDs |
-| `INVALID_CLIP_TYPE` | error | Clip `type` incompatible with track `kind` | `video`→`video/image/text`; `audio`→`audio`; `subtitle`→`text` |
+| `INVALID_CLIP_TYPE` | error | Clip `type` incompatible with track `kind` | `video`→`video/image/text/generator/adjustment`; `audio`→`audio`; `subtitle`→`text` |
 | `DANGLING_ASSET_REF` | error | `clip.asset` not declared in `assets{}` | Add key to `assets{}` or fix reference |
-| `INVALID_ASSET_PATH` | error | Absolute path, `\`, or drive letter | Convert to relative POSIX path from `--resource-root` |
-| `ASSET_FILE_NOT_FOUND` | error | File missing on disk | Verify `--resource-root` and relative path spelling |
+| `INVALID_ASSET_PATH` | error | Absolute path, `\`, drive letter, or `..`/symlink escape on bare effect dir | Convert to relative POSIX path inside `--resource-root` |
+| `INVALID_EFFECT_DIRECTORY` | error | Asset path points to a directory lacking `manifest.json` or `package.json` | Add `manifest.json`/`package.json` to the effect directory or point to a file |
+| `ASSET_FILE_NOT_FOUND` | error | File or directory missing on disk | Verify `--resource-root` and relative path spelling |
+| `MATTE_DEPENDENCY_CYCLE` | error | `tracks[].matte` (`track` / `from_effect`) forms a self-loop or directed cycle | Break the cyclic matte reference between video tracks |
+| `NON_ANIMATABLE_JSON_PARAM` | error | `keyframes` used inside a `"type": "json"` argument | Replace `keyframes` with static `"value"` (or a raw JSON object/array) |
 | `INVALID_TIMELINE_START` / `INVALID_TIMELINE_END` | error | `start < 0` or `end <= start` | Ensure `0 <= start < end` (integer ms) |
 | `INVALID_SOURCE_IN` | error | Missing or negative `source.in` | Add `"source": { "in": 0 }` on `video`/`audio` clips |
 | `INVALID_SPEED` | error | `speed <= 0` or non-finite | Use positive number |

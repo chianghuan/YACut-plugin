@@ -47,6 +47,9 @@ Best for coding/IDE walkthroughs, software & SaaS tutorials, workflow demos, and
 ## 5. Visual Layout, UI Legibility & Safe Zones (`scale <= 1.8x`)
 - **Never Over-Zoom Low-Res Screen Captures**:
   - Respect `scale <= 1.8x` on `1080p` recordings—zooming `2.5x–4x` turns code and menu labels into blurry pixels. Only zoom deeper when cropping natively from a `4K` / Retina source into a `1080p` timeline, **or** highlight the target region at `1.0x–1.5x` using a crisp accent border / dimmed surround (`opacity: 0.35`).
+- **Animated Vector Callouts & Rounded PiP Framing**:
+  - Use procedural vector callouts (`type: "generator"` via `.svg` `vector_style` trim-paths or Lua `CanvasPass`) to draw a clean pointer arrow, focus rectangle, or compact annotation onto the exact button, CLI flag, or terminal line—cap at **1–2 simultaneous elements**, clear outgoing callouts before panning or advancing steps, and avoid slide-deck ("PPT") clutter.
+  - Optional webcam PiP windows can use a clean **rounded-card Track Matte** (`tracks[].matte`) for soft framing without distracting borders—still hiding PiP whenever dense code or bottom terminals need the corner.
 - **Keystroke Callouts & Text-vs-Window Stagger**:
   - Render shortcuts and CLI flags (e.g., `⌘ + Shift + P`, `yacut validate --json`) inside a high-contrast dark pill (`#000000CC`) with **1 neutral text color** (`#FFFFFFFF`) + **at most 1 accent** (`#66D9EFFF` or brand accent).
   - Exit old callout text *before* resizing/panning windows or panels, then bring new labels in—never shrink dense text alongside a shrinking container into illegible micro-pixels.
@@ -71,7 +74,7 @@ Derive `[start, end) ms` timestamps from **real step count (`N`), complete spoke
 |---|---|---|---|
 | **1. Outcome Hook** (`1–2` shots) | `1.0x` (`~3–6 s`) | Live result / before-after proof + complete opening VO sentence | Full `>= 1080p` canvas (or 3-Zone on `9:16`); outcome title clears active UI; zero window-hunting filler |
 | **2. Prerequisites** (`1` beat, optional in shorts) | `1.0x` | Spoken version/env check + checklist reading time `(words/3 + 1.0 s)` | Concise checklist pill (`scale 0.92→1.0`); speaker PiP (`18%–22%`) in inactive corner; BGM `-30 dB` or off |
-| **3. Step Loop** (`× N` steps: *Tell → Act → Verify*) | `1.0x` clicks/VO; `2.0x–4.0x` waits/typing | Unclipped spoken instruction (`80–120 ms`/`150–220 ms` pad) + live UI feedback | `Step 0k` badge; `<= 1.8x` focus crop or dimmed border highlight; `#000000CC` shortcut pill; mute accelerated typing/build audio |
+| **3. Step Loop** (`× N` steps: *Tell → Act → Verify*) | `1.0x` clicks/VO; `2.0x–4.0x` waits/typing | Unclipped spoken instruction (`80–120 ms`/`150–220 ms` pad) + live UI feedback | `Step 0k` badge; `<= 1.8x` focus crop or `<= 2` animated vector callout arrow/frame (`type: "generator"`); `#000000CC` shortcut pill; mute accelerated typing/build audio |
 | **4. Recap & Close** (`1–2` beats) | `1.0x` + `>= 3.0 s` steady | Final working output verification + stationary summary/URL reading hold | Hide PiP if bottom terminal is active; clean `500–800 ms` audio/visual tail (never freeze last frame to pad) |
 
 **Representative Checkpoints (1 Overview Sheet + 1–3 Frames)**:

@@ -32,12 +32,18 @@ Unscripted phone folders often mix a few `9:16` vertical clips into a primarily 
 ## 2. Editorial Restraint (Anti-AI-Slop)
 
 - **Default to clean Hard Cuts**: Most strong edits rely on rhythm, shot selection, and audio continuity—not random transitions on every splice.
-- **Programmable `.yafx` Transitions (Select Existing or Author Custom On-Demand)**:
-  - Transitions are **not** a closed enum of two hardcoded presets—every transition (including optical/smooth dissolves like `cross_dissolve.yafx`) is an extensible `.yafx` package. Select a fitting existing `.yafx` package **or dynamically generate a bespoke `.yafx` transition on demand** during editing to match the cut's visual physics, motion direction, lighting, or brand aesthetic:
+- **Programmable `.yafx` Transitions & Bare-Directory Effects (Select Existing or Author Custom On-Demand)**:
+  - Transitions and custom visual effects are **not** a closed enum of hardcoded presets—every `.yafx` package (including optical/smooth dissolves like `cross_dissolve.yafx`) can be selected from existing packages **or authored on demand as a bare directory** (no external compiler needed) to match the cut's visual physics, motion direction, lighting, or brand aesthetic:
     - **Temporal & Emotional Soft Blends (`350–700 ms`)**: Optical/S-curve dissolves, luma/exposure fades, soft defocus/bokeh dissolves, or warm film-flash / light-leak bridges for passage of time and mood shifts.
     - **Directional & Spatial Motion Bridges (`180–450 ms`)**: Directional/masked wipes aligned with camera pan or subject motion, whip-pan / motion-blur slides, or geometric shutter/iris reveals.
     - **Tactile & Genre-Signature Transitions (`250–600 ms`)**: Bespoke procedural `.yafx` transitions tuned to the project's visual world (e.g., organic ink/paper/burn reveals, prism/chromatic dispersion, subtle scanline/glitch cuts, or clean brand-accent wipes).
   - **Cohesion Over Randomness**: Maintain **1–2 consistent transition families** across an edit rather than mixing unrelated novelty transitions on every cut.
+- **Procedural Vector Callouts, Charts & Motion Graphics (`type: "generator"`)**:
+  - **Clarify, Never Decorate (Zero "PPT" Clutter)**: Use animated vector callouts (trim-path arrows, focus frames, compact data charts via `.svg` `vector_style` or Lua `CanvasPass`) only when pointing to a concrete UI target, illustrating a mechanism, or visualizing real numbers. When clean footage and subtitles already carry the point, stay clean—never add decorative icons, floating badges, or multi-bullet slide walls.
+  - **Element Cap, Harmony & Subtle HDR**: Cap simultaneous vector callouts at **1–2 elements** (`1` pointer/frame + `1` compact label) inside safe margins, adhering strictly to the single neutral + single accent palette (`>= 4.5:1` contrast) and full post-entrance reading hold (`words/3 + 1.0 s`). Keep optional HDR bloom restrained to crisp edge lift on dark frames—never muddy neon wash.
+- **Track Matte Cutouts (`tracks[].matte`)**:
+  - **High-Impact, Low-Frequency**: Reserve Track Matte cutouts (e.g., bold display typography revealing footage, or clean rounded-card video framing via `alpha` / `luma` mattes) for **1–2 structural beats** (opening hook, chapter card, or hero inset)—never repeat on every cut.
+  - **Legibility First**: Typography mattes require **ultra-bold, short words (`1–3` words)** over high-contrast footage against a clean solid or dark backdrop. Never matte thin fonts, multi-line body copy, or low-contrast busy frames where letterforms dissolve.
 - **One focal effect at a time & No Whole-Frame Beat Spam**: Never stack multiple loud filters, heavy strokes, neon glows, kinetic stickers, and busy transitions onto the same moment. Never pulse, zoom, shake, or flash the *entire frame* on every musical beat—sync **small local elements** (a word highlight, stroke, or badge accent) to individual beats and reserve full-frame switches for structural cuts. Never add fake bottom playback progress bars or permanent corner `Scene 02` debug labels unless explicitly requested.
 - **Motion Physics, Stagger & Anti-Freeze Holds**:
   - **Restrained Scale & Rotation**: Scale cards, badges, and titles in from **`0.90–0.96 → 1.0`** paired with `opacity 0 → 1` (**never** scale text/UI from `0.0`); keep decorative tilt/rotation subtle (`<= ±6°`).
@@ -72,7 +78,8 @@ Unscripted phone folders often mix a few `9:16` vertical clips into a primarily 
 ## 4. Color & Exposure Continuity
 
 - **Respect Color Pipelines**: Check source color primaries and transfer functions before cutting. Never leave Log (S-Log3, C-Log, Apple Log) or HDR (HLG/PQ) footage unconverted and washed out on an SDR Rec.709 timeline.
-- **Adjacent-Shot Consistency**: Watch for jarring exposure jumps or wild white-balance shifts between consecutive shots of the same scene. Apply subtle exposure/saturation matching or separate mismatched clips with an intentional B-roll / scene-change beat.
+- **Adjacent-Shot Consistency**: Watch for jarring exposure jumps or wild white-balance shifts between consecutive shots of the same scene. Apply subtle per-clip exposure/white-balance matching or separate mismatched clips with an intentional B-roll / scene-change beat.
+- **Unified Adjustment Layers Over Duplicate Clip Filters**: When applying a shared color grade, film look, or subtle vignette across multiple consecutive shots or tracks, place **one adjustment layer** above them rather than duplicating identical filter stacks onto every clip. Reserve per-clip color filters for shot-specific normalization underneath the shared look.
 
 ---
 
@@ -93,7 +100,7 @@ Inspect **1 overview contact sheet** *(strictly for global exposure/color contin
 
 - [ ] Main subject or UI text is cropped off-frame, cut in half, or reduced to unrecognizable/blurry pixels from excessive scaling (`scale > 1.8`).
 - [ ] Title or subtitle overlaps a face or active UI target, clips at canvas edges, collides with `9:16` platform UI zones, lacks `>= 4.5:1` contrast, disappears before `(words/3 + 1.0 s)` / `(chars/4.5 + 1.0 s)` reading time, or jitters from per-frame `font_size` scaling / unanchored counters.
-- [ ] Stylized effects look muddy, visually fight with overlaid text, pulse the whole frame on every beat, or add unrequested fake player chrome.
+- [ ] Stylized effects look muddy, visually fight with overlaid text, stack `> 2` simultaneous "PPT-style" vector callouts, use illegible thin-font Track Matte cutouts, pulse the whole frame on every beat, or add unrequested fake player chrome.
 - [ ] Color or exposure looks washed out (unconverted Log/HDR) or harshly mismatched across adjacent shots.
 - [ ] Frame composition looks accidental (e.g., raw unframed black pillarboxes/letterboxes, misaligned overlays, dead opaque black title slates, or orphaned single-character subtitle wraps).
 - [ ] Spoken dialogue is clipped mid-word or mid-sentence, or drowned out by un-ducked BGM.

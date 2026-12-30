@@ -68,7 +68,7 @@ Raw vlogs have no script—listen to all spoken audio/transcripts first rather t
 ---
 
 ## 6. Color, Time Stamps & Overlay Typography
-- **Color Continuity**: Match exposure/white balance within each scene and convert Log/HDR properly before grading.
+- **Color Continuity**: Match exposure/white balance per clip within each scene and convert Log/HDR properly, then apply **one unified adjustment layer** for the chapter/film look rather than duplicating identical color filters across every shot.
 - **Overlay Titles & Sparse Time Anchors (No Dead Black Slates)**: Superimpose chapter headings onto establishing shots (`8%` safe zone, `2.5–3.5 s`, `ease_out`/`ease_in`). Show subtle time anchors (e.g., `● 07:40`) **only when time (`> 30 min`) or location shifts** (`~2 s` hold, verified capture order—never bounce noon → night → noon). Keep subtitles baseline-locked in the lower safe zone (shift to upper safe zone only across a whole close-up hands chapter if needed, never bouncing line-by-line).
 
 ---

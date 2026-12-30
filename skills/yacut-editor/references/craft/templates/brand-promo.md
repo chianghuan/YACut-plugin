@@ -31,6 +31,9 @@ Best for product launches, SaaS/app demos, hardware showcases, commercials, and 
   - Consistent font weight hierarchy: bold short headline (`3–6 words max`) + lighter sub-label only when strictly needed. Use a **monospace font or fixed left/right edge anchor** on animated KPI counters, pricing, and benchmarks so digits never jiggle horizontally.
 - **UI / Screen-Recording Clarity & Honest Evidence**:
   - Avoid zooming past `1.8x` on 1080p UI captures; use high-res sources or framed callouts. If a UI demo clip is shorter than the voiceover beat, hand off cleanly to a hero product shot or metric card rather than freezing its final frame. Label any simulated UI or non-live numbers explicitly as *illustrative / 示意*.
+- **Track Matte Cutouts & Restrained Vector Accents**:
+  - Use **Track Matte (`tracks[].matte`)** selectively on `1–2` hero moments (e.g., an ultra-bold `1–3` word display title cutout revealing product footage on the Hook/Reveal, or clean rounded-card video framing for UI insets). Keep matte letterforms heavy over high-contrast footage—never matte thin body text.
+  - Use procedural vector generators (`type: "generator"`) sparingly for **1 crisp metric chart, spec callout, or clean brand-accent rule** (at most `1–2` simultaneous elements; subtle HDR bloom only on dark hero frames, never neon haze or PPT bullet walls).
 - **Motion Polish, Scale Restraint & Reading Hold**:
   - Scale cards and headlines from **`0.92–0.96 → 1.0`** (never from `0.0`), stagger grouped items by `60–100 ms`, and clear outgoing copy *before* morphing/scaling cards (`ease_out` `250–400 ms` entrance, `ease_in` `200–300 ms` exit)—never stack new copy over dimmed old text or shrink body copy into unreadable dots.
   - Hold every claim/metric *after* entrance settles for at least `(words/3 + 1.0 s)` / `(chars/4.5 + 1.0 s)`, and fade feature callouts out **before** cutting or transitioning to the next pillar so graphics never collide.
@@ -40,7 +43,7 @@ Best for product launches, SaaS/app demos, hardware showcases, commercials, and 
 ## 4. Cut Grammar & Transitions
 - **Precision Hard Cuts & Action Cuts**: Cut cleanly on product reveals, UI interactions, and musical downbeats.
 - **Brand-Cohesive `.yafx` Transitions**: Select or dynamically author a `.yafx` transition (`300–500 ms`) motivated by the brand's visual language—such as a smooth optical dissolve (`cross_dissolve.yafx`), a clean geometric/directional shutter wipe aligned with product lines, or a subtle light-bloom reveal tinted with the brand palette. Keep a unified transition style across the promo rather than mixing 4 unrelated transition families.
-- **Color Consistency**: Unify footage across shots (neutral white balance, clean highlight roll-off, proper Log/HDR conversion) so the entire film feels shot by one team for one brand.
+- **Color Consistency**: Normalize shot-to-shot exposure and white balance per clip (with proper Log/HDR conversion), then apply **one unified adjustment layer** for the shared brand look/grade rather than duplicating filter stacks on every clip.
 
 ---
 
