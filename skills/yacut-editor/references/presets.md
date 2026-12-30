@@ -30,6 +30,7 @@ Use `yacut presets --json` for full codec/bitrate specs. Choose by delivery cate
 - **Audio-Only & Agent Speech**: `audio_master_wav` (48 kHz `f32le` WAV + `.srt` sidecar, `LUFS: none`), `audio_podcast_m4a` (AAC 192 kbps, **`-16.0 LUFS`**), `audio_asr_16k_wav` (16 kHz mono PCM WAV for ASR).
 
 **Key Gotchas & Overrides**:
+- **Default when `--preset` is omitted**: Omitting `--preset` defaults to container-inferred export matching canvas with no loudness normalization (explicit equivalent: `web_compat_h264`).
 - **Resolution / FPS / Bitrate Overrides**: Any export preset can be overridden with `--width <N>`, `--height <N>`, `--fps <N|N/D>`, and `--bitrate <N>` (if explicit `--width`/`--height` differs >1% from draft `canvas` aspect ratio, preflight emits `video.aspect_ratio_mismatch`).
 - **Short-edge auto-scaling**: Platform presets (`youtube_*`, `bilibili_*`) align the **short edge** to your draft `canvas` aspect ratio automatically (no unwanted letterboxing); `tiktok_1080p_vertical` locks 1080×1920.
 - **Timeline FPS inheritance**: Draft v1 `canvas` has **no** `canvas.fps` field (`UNKNOWN_FIELD`). Presets without a locked FPS (`youtube_1080p_sdr`, `web_compat_h264`, `master_prores_*`, etc.) inherit `--workflow` timeline FPS (default `30`, or `23.976` for `aces_2_0_cinema`), not clip source FPS—override with `yacut export --fps <N>`.
