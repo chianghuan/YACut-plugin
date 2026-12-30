@@ -29,7 +29,7 @@ YACut separates the **engine**, the **Agent tool plugin**, and the **editorial c
 
 - **[`YACut-cli`](https://github.com/chianghuan/YACut-cli)** (`AGPL-3.0-or-later OR LicenseRef-YACut-Commercial`) — The native C++20 / GPU video, audio, subtitle, and shader editing engine (`yacut` headless binary). Users install `yacut` independently and keep it on `PATH`.
 - **[`YACut-plugin`](https://github.com/chianghuan/YACut-plugin)** (*this repo*, **MIT License**) — Multi-platform plugin manifests, the unified single-entry `yacut-editor` Skill (`skills/yacut-editor/SKILL.md`, bundling `references/craft/`), the YACut Review Deck web UI & Antigravity MCP App, and the release packager & drift checker (`external-skills.json` + `scripts/package-release.py`). Contains **zero engine source code and zero compiled binaries**.
-- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)** (**MIT License**) — Upstream pure-Markdown source repository for editorial aesthetics, fast/full director storyboarding SOP, and 5 industry templates (talking-head / 9:16 vertical reel / vlog / brand promo / tutorial & screencast). Automatically synced into `skills/yacut-editor/references/craft/` across both this Git repository and all `dist/` release archives (no standalone installation required or recommended).
+- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)** (**MIT License**) — Upstream pure-Markdown source repository for editorial aesthetics, fast/full director storyboarding SOP, and 6 industry templates (talking-head / 9:16 vertical reel / vlog / brand promo / tutorial & screencast / commentary & recap). Automatically synced into `skills/yacut-editor/references/craft/` across both this Git repository and all `dist/` release archives (no standalone installation required or recommended).
 - **Security & Privacy Boundary**: This plugin contains no remote auto-install hooks (`curl | sh`), no bundled executables, and no telemetry; agents only invoke the local `yacut` binary on user-specified media and output paths.
 
 ---
@@ -87,7 +87,7 @@ YACut-plugin/
 │   └── yacut-editor.mdc                     # Cursor `.mdc` rule with YAML frontmatter
 ├── mcp/                                     # Prebuilt Antigravity MCP App runtime bundles
 │   ├── mcp-server.cjs                       # Self-contained stdio MCP server (Antigravity only)
-│   └── preview.html                         # Single-file YACut Review Deck Web UI (< 500 KiB)
+│   └── preview.html                         # Single-file YACut Review Deck Web UI (Vite singlefile)
 ├── review-deck/                             # TypeScript source for YACut Review Deck UI & Antigravity MCP bridge
 │   ├── ui/                                  # Canvas renderer, multi-track thumbnail timeline, gestures, 15-locale i18n, preview & export popovers
 │   ├── mcp/                                 # server.ts + daemon_manager.ts + ws_rpc.ts (spawns `yacut preview-server`)
@@ -97,7 +97,7 @@ YACut-plugin/
 │       ├── SKILL.md                         # Unified single-entry Agent Skill (8-step workflow + craft routing + Review Deck loop)
 │       ├── assets/preview.html              # Single-file Review Deck Web UI for pure-CLI `yacut preview`
 │       └── references/
-│           ├── craft/                       # Bundled from YACut-craft (aesthetic guardrails, 6-step Director SOP & 5 templates)
+│           ├── craft/                       # Bundled from YACut-craft (aesthetic guardrails, 6-step Director SOP & 6 templates)
 │           │   ├── aesthetic-guardrails.md
 │           │   ├── pacing-and-storyboard.md
 │           │   └── templates/
@@ -120,15 +120,16 @@ YACut-plugin/
 This plugin ships a unified **YACut Review Deck** powered by the local `yacut` engine (`yacut preview` + `yacut preview-server`):
 
 - **Multi-track thumbnail timeline (read-only inspection & click-to-note)**:
-  - Powered by `yacut preview-server` `ThumbnailService` + `MediaGrabber` with a 2-tier L1 in-memory LRU + L2 disk cache (`~/.yacut/thumb_cache/`), with zero contention against live preview GPU/audio playback;
-  - Resizable height (drag handle, double-click to reset), zoom down to **10 ms minor ticks**, and click-to-note directly on timeline **clips, effects, and transitions**.
+  - Powered by `yacut preview-server` `ThumbnailService` + `MediaGrabber` with a 2-tier L1 in-memory LRU + L2 disk cache (`~/.yacut/thumb_cache/`), with zero contention against live preview GPU/audio playback; features viewport thumbnail prefetching, unified 2D scrolling, playhead edge clamping / edge auto-scroll / auto-reveal, taller auto-expanded height with drag-to-resize (double-click to reset), and zoom down to **10 ms minor ticks**;
+  - **Real audio waveforms, Track Matte / Guide Track badges & stage hover OBB overlay**: audio clips render viewport-virtualized symmetric waveforms via `/api/waveform`; guide and matted tracks surface `GUIDE` / `◐` badges with an inline right-side hover tooltip and matte-source cross-highlighting; hovering timeline clips overlays their rotated OBB bounding box and anchor crosshair on the stage via `get_clip_bounds`;
+  - Click-to-note directly on timeline **clips, effects, and transitions**.
 - **Zero-button direct canvas mouse gestures**:
   - **Left click**: drop a numbered pin sticky note;
   - **Left drag**: freehand lasso (auto-smoothed into a closed Catmull-Rom curve);
   - **Right drag / `Shift` + Left drag**: draw a crisp rectangle region.
 - **Live preview settings, offline Export Popover & transport controls**:
   - **Live preview switcher**: switch preview resolution (Original / 1080p / 720p / 540p / 360p) and preview FPS (15 / 24 / 30 / 60 fps) on the fly;
-  - **Offline Export Popover**: background export with 8 curated presets, codec/container/quality overrides, and subtitle mode + **subtitle sidecar (SRT / VTT / ASS)** options (ProRes master presets and `audio_master_wav` default to `subtitle.mode = none` + `sidecar_format = srt`);
+  - **Offline Export Popover**: background export with 8 curated presets, a **top-level Frame Rate selector (including 120 fps)**, codec/container/quality overrides, and subtitle mode + **subtitle sidecar (SRT / VTT / ASS)** options (ProRes master presets and `audio_master_wav` default to `subtitle.mode = none` + `sidecar_format = srt`);
   - **Volume & reserved canvas tools**: mute toggle + continuous volume slider, plus reserved canvas tool slots (aspect ratio / background / cover, queued for upcoming implementation).
 - **15-locale i18n & RTL support**:
   - Localized across 15 languages (`zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `es`, `fr`, `de`, `pt-BR`, `ru`, `it`, `vi`, `th`, `id`, `ar`) with regional platform preset labels and full Arabic RTL layout.
@@ -157,12 +158,12 @@ This runs:
 ## Content & Implementation Checklist (TODO)
 
 ### 1. Core Skill & References (`skills/yacut-editor/`)
-- [x] **`SKILL.md` & `references/craft/`**: Unified 8-step single-entry editing workflow with bundled `YACut-craft` (3-zone framed vertical layout, `scale <= 1.8x` ceiling, fast/full 6-step Director Funnel, 5 industry templates, subject-readability veto gates, and complete CLI Review Deck manual).
+- [x] **`SKILL.md` & `references/craft/`**: Unified 8-step single-entry editing workflow with bundled `YACut-craft` (3-zone framed vertical layout, `scale <= 1.8x` ceiling, fast/full 6-step Director Funnel, 6 industry templates, subject-readability veto gates, and complete CLI Review Deck manual).
 - [x] **`references/draft-v1-cheat-sheet.md`**: Draft v1 schema cheat sheet (asset types, relative POSIX paths, 3 coordinate systems, L1/L2/L3 boundaries, rich-text `spans`/local `.yafx`, and `validate` error fixes).
 - [x] **`references/presets-and-effects.md`**: 5 Workflow Presets, 17 Export Presets, Preflight compatibility matrix, 6 official external `.yafx` parameter tables, and full custom `.yafx` multi-texture / GLSL 450 / Lua 5.4 multi-pass authoring spec.
 - [x] **`references/recipes.md`, `references/recipes/` & `references/long-form-scale.md`**: Modular lazy-loaded Edit Script + Draft v1 recipes (talking-head silence trim, 9:16 vertical titles + local neon + SRT, beat-synced montage, Log IDT grading, alpha export) plus the long-form scaling playbook (`<= 5 min` chunked ASR, subagent isolation, and deterministic Python assembly for `> 25` clips).
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
-- [ ] **Inline GLSL Shader Authoring (coordinated with `YACut-cli` P0-2)**: Integrate `inline_effect` runtime compilation and `yacut effect check` / `yacut effect pack` guidance (TODO).
+- [x] **Inline GLSL Shader Authoring (`YACut-cli` P0-2)**: Integrated `inline_effect` runtime compilation and `yacut effect check` / `yacut effect pack` guidance (see `references/lua-vector-and-shaders.md`).
 - [ ] **External `subtitle` Track Partial Effects (coordinated with `YACut-cli` Subtitle Phase 2)**: Extend external `.srt` / `.asr.json` subtitle tracks beyond track-global `text_style` to support per-cue / keyword `spans[]` and partial-span `[start, end)` `.yafx` effect overrides (TODO).
 
 ### 2. Prerequisites, Testing & Packaging

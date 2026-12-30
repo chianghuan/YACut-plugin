@@ -29,7 +29,7 @@ YACut 将**底层引擎**、**Agent 工具插件**与**剪辑审美方法论**�
 
 - **[`YACut-cli`](https://github.com/chianghuan/YACut-cli)**（`AGPL-3.0-or-later OR LicenseRef-YACut-Commercial`）：原生 C++20 / GPU 音视频、字幕与着色器剪辑引擎（`yacut` 无头二进制程序）。用户独立安装并配置至 `PATH`。
 - **[`YACut-plugin`](https://github.com/chianghuan/YACut-plugin)**（*本仓*，**MIT License**）：多平台插件清单、统一入口 `yacut-editor` 剪辑 Skill（`skills/yacut-editor/SKILL.md`，内置 `references/craft/` 审美与模板库）、YACut Review Deck 审片台 Web UI 与 Antigravity MCP App，以及发布打包与防漂移校验脚本（`external-skills.json` + `scripts/package-release.py`）。**不包含任何引擎源码与预编译二进制文件**。
-- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)**（**MIT License**）：纯 Markdown 剪辑审美护栏、快慢分流导演 SOP 与 5 套行业模板（口播快剪 / 9:16 竖屏混剪 / Vlog 叙事 / 品牌宣传片 / 教程与录屏讲解）的上游维护源仓。通过 `sync-plugin.mjs` 与 `external-skills.json` 自动同步内置于 `skills/yacut-editor/references/craft/`（Git 直装与全部 ZIP 发行包开箱自带，无需也不建议单独安装 `YACut-craft`）。
+- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)**（**MIT License**）：纯 Markdown 剪辑审美护栏、快慢分流导演 SOP 与 6 套行业模板（口播快剪 / 9:16 竖屏混剪 / Vlog 叙事 / 品牌宣传片 / 教程与录屏讲解 / 解说混剪）的上游维护源仓。通过 `sync-plugin.mjs` 与 `external-skills.json` 自动同步内置于 `skills/yacut-editor/references/craft/`（Git 直装与全部 ZIP 发行包开箱自带，无需也不建议单独安装 `YACut-craft`）。
 - **安全与隐私边界**：本插件不包含任何远程自动下载执行脚本（`curl | sh`）、不捆绑可执行文件、无遥测上报；Agent 仅在用户指定目录下调用本地 `yacut` 二进制程序处理素材与输出成片。
 
 ---
@@ -86,7 +86,7 @@ YACut-plugin/
 │   └── yacut-editor.mdc                     # Cursor `.mdc` 规则（含 YAML Frontmatter）
 ├── mcp/                                     # 预构建 Antigravity MCP App 运行时产物
 │   ├── mcp-server.cjs                       # 单文件零依赖 stdio MCP Server（仅 Antigravity 使用）
-│   └── preview.html                         # 单文件 YACut Review Deck Web UI（< 500 KiB）
+│   └── preview.html                         # 单文件 YACut Review Deck Web UI（Vite 单文件打包）
 ├── review-deck/                             # YACut Review Deck Web UI 与 Antigravity MCP 桥接源码（TypeScript）
 │   ├── ui/                                  # Canvas 渲染、多轨缩略图时间轴、无按钮手势批注、15 语种 i18n、预览设置与离线导出弹窗
 │   ├── mcp/                                 # server.ts + daemon_manager.ts + ws_rpc.ts（拉起 `yacut preview-server`）
@@ -96,7 +96,7 @@ YACut-plugin/
 │       ├── SKILL.md                         # 唯一统一入口 Agent Skill（8 步剪辑流 + 模板路由 + Review Deck 闭环）
 │       ├── assets/preview.html              # 供纯 CLI `yacut preview` 使用的单文件审片台前端
 │       └── references/
-│           ├── craft/                       # 自动同步自 YACut-craft 的剪辑审美、六步导演 SOP 与 5 套行业模板
+│           ├── craft/                       # 自动同步自 YACut-craft 的剪辑审美、六步导演 SOP 与 6 套行业模板
 │           │   ├── aesthetic-guardrails.md
 │           │   ├── pacing-and-storyboard.md
 │           │   └── templates/
@@ -119,15 +119,16 @@ YACut-plugin/
 本插件内置由本地 `yacut` 引擎驱动的 **YACut Review Deck**（`yacut preview` + `yacut preview-server`）：
 
 - **多轨缩略图时间轴（只读检视与点击批注）**：
-  - 由 `yacut preview-server` `ThumbnailService` + `MediaGrabber` 驱动，配备 L1 内存 LRU + L2 磁盘二级缓存（`~/.yacut/thumb_cache/`），与主预览 GPU/音频零争抢；
-  - 支持顶部拖拽调节时间轴高度（双击恢复默认）、最高缩放至 **10ms 细分刻度**，以及直接点击时间轴上的**片段（clip）/ 特效（effect）/ 转场（transition）**附着精准定位批注。
+  - 由 `yacut preview-server` `ThumbnailService` + `MediaGrabber` 驱动，配备 L1 内存 LRU + L2 磁盘二级缓存（`~/.yacut/thumb_cache/`），与主预览 GPU/音频零争抢；支持视口预取、统一 2D 滚动、播放头边缘钳位/自动滚屏/自动跟随、自适应展开高度与顶部拖拽调节高度（双击恢复默认），最高缩放至 **10ms 细分刻度**；
+  - **真音频波形、Track Matte / Guide 轨可视化与舞台悬停包围盒**：音频片段通过 `/api/waveform` 渲染高缩放视口虚拟化对称波形；Guide 轨道与 Track Matte 轨道自动显示 `GUIDE` / `◐` 徽标、右侧内联悬停提示与蒙版来源轨道/特效联动高亮；鼠标悬停时间轴片段时，通过 `get_clip_bounds` 在预览舞台实时叠加旋转 OBB 包围盒与锚点十字线；
+  - 支持直接点击时间轴上的**片段（clip）/ 特效（effect）/ 转场（transition）**附着精准定位批注。
 - **零按钮直觉画布手势批注**：
   - **左键单击**：在画面上放置带编号的图钉便签；
   - **左键拖拽**：自由套索圈选（自动平滑为闭合 Catmull-Rom 曲线）；
   - **右键拖拽 / `Shift` + 左键拖拽**：框选规整矩形区域。
 - **实时预览设置、离线导出弹窗与播放控制**：
   - **实时预览画质切换**：底栏一键切换预览分辨率（原画 / 1080p / 720p / 540p / 360p）与预览帧率（15 / 24 / 30 / 60 fps）；
-  - **离线导出弹窗（Export Popover）**：内置 8 档高频交付预设及编码/封装/画质/字幕模式与**旁挂字幕（SRT / VTT / ASS）**选项（其中 ProRes 影视母版与 `audio_master_wav` 默认 `subtitle.mode = none` + `sidecar_format = srt`），在后台线程执行导出并实时回传进度；
+  - **离线导出弹窗（Export Popover）**：内置 8 档高频交付预设、**一级帧率选择器（含 120 fps）**及编码/封装/画质/字幕模式与**旁挂字幕（SRT / VTT / ASS）**选项（其中 ProRes 影视母版与 `audio_master_wav` 默认 `subtitle.mode = none` + `sidecar_format = srt`），在后台线程执行导出并实时回传进度；
   - **音频与预留工具槽**：内置静音按钮与连续音量滑杆，并在底栏预留画布工具槽位（画幅比例 / 背景 / 封面，后续版本实装）。
 - **15 语种国际化与 RTL 支持**：
   - 完整支持 15 种语言（简中 / 繁中 / English / 日本語 / 한국어 / Español / Français / Deutsch / Português / Русский / Italiano / Tiếng Việt / ไทย / Bahasa Indonesia / العربية），含按语种自适应的区域平台预设命名与阿拉伯语 RTL 布局。
@@ -147,7 +148,7 @@ npm run release
 1. `npm run build` — TypeScript 类型检查 + Vite 单文件 `preview.html` + esbuild 单文件 `mcp-server.cjs`；
 2. `npm run sync-plugin` — 将 `mcp/` 与 `skills/yacut-editor/`（含从 `../YACut-craft` 或 `YACUT_CRAFT_DIR` 同步的 `references/craft/`）更新至仓库根目录及本地 Antigravity（`~/.gemini/config/plugins/yacut-editor`）、WorkBuddy（`~/.workbuddy/...`）与豆包办公（`~/Doubao/skills/...`）；
 3. `npm run package`（`python ../scripts/package-release.py`）— 校验 `skills/yacut-editor/references/craft/` 与 `external-skills.json` 上游 `YACut-craft` 逐字节一致且全部行业模板已挂载至 `SKILL.md`，校验全部 10 份 JSON 清单（断言不存在根 `mcp.json` 且非 Antigravity 清单零 `mcpServers`）与 YAML Frontmatter，在 `dist/` 下生成 3 个命名清晰、无 `__MACOSX` 的跨平台 ZIP 包：
-   - `dist/yacut-editor-common.zip`：**通用纯 CLI Skill 包**（`SKILL.md` 在根目录，内置 `references/craft/` 审美与 5 套模板库，零 MCP / 零 Node.js），适用于 **WorkBuddy「上传技能」**、Claude Code、Cursor、Codex、OpenClaw、Trae IDE、Windsurf、VS Code Copilot Agent、Cline、Roo Code；
+   - `dist/yacut-editor-common.zip`：**通用纯 CLI Skill 包**（`SKILL.md` 在根目录，内置 `references/craft/` 审美与 6 套模板库，零 MCP / 零 Node.js），适用于 **WorkBuddy「上传技能」**、Claude Code、Cursor、Codex、OpenClaw、Trae IDE、Windsurf、VS Code Copilot Agent、Cline、Roo Code；
    - `dist/yacut-editor-doubao.zip`：**豆包办公（Doubao Office）**专用包（「添加插件」直接上传，含 `plugin.json` + `skills/yacut-editor/`，零 MCP / 零 Node.js）；
    - `dist/yacut-editor-antigravity.zip`：**Antigravity** 完整插件包（含 `mcp/mcp-server.cjs` + `mcp_config.json` 原生右侧 `aux_pane` MCP App + `skills/yacut-editor/`）。
 
@@ -156,12 +157,12 @@ npm run release
 ## 内容与实现进度（TODO）
 
 ### 1. 核心 Skill 与参考文档（`skills/yacut-editor/`）
-- [x] **`SKILL.md` & `references/craft/`**：完成 8 步统一入口剪辑闭环与内置 `YACut-craft`（双向画幅完整性与 `scale <= 1.8x`、快慢分流与六步导演漏斗、5 套行业模板、主体可读性一票否决及全平台 Review Deck CLI 规范）。
+- [x] **`SKILL.md` & `references/craft/`**：完成 8 步统一入口剪辑闭环与内置 `YACut-craft`（双向画幅完整性与 `scale <= 1.8x`、快慢分流与六步导演漏斗、6 套行业模板、主体可读性一票否决及全平台 Review Deck CLI 规范）。
 - [x] **`references/draft-v1-cheat-sheet.md`**：完成 Draft v1 Schema 速查表（资产类型、相对 POSIX 路径、三套时间坐标系、L1/L2/L3 边界、富文本 `spans`/局部 `.yafx`、`validate` 错误码速查）。
 - [x] **`references/presets-and-effects.md`**：补全 5 档 Workflow Preset、17 档 Export Preset、Preflight 兼容矩阵、6 个官方外部 `.yafx` 参数表及动态按需 `.yafx`（多路纹理输入 / GLSL 450 / Lua 5.4 多 Pass）编写契约。
 - [x] **`references/recipes.md`、`references/recipes/` & `references/long-form-scale.md`**：拆分按需懒加载的 5 套高频剪辑 Recipe（口播去气口粗剪、9:16 竖屏花字+局部霓虹+SRT、卡点转场混剪、Log IDT 调色、透明视频导出），并补充长视频分窗听译与 `> 25` 切片确定性 Python 组装器手册。
 - [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**：精简并定稿常驻安全与工作流护栏规则（含 Cursor `.mdc` 规则）。
-- [ ] **（后续联动 `YACut-cli` P0-2）实时内联 Shader 创作流**：接入 `inline_effect`（GLSL 450 运行时编译）与 `yacut effect check` / `yacut effect pack` 指导（未完成）。
+- [x] **（联动 `YACut-cli` P0-2）实时内联 Shader 创作流**：已接入 `inline_effect`（GLSL 450 运行时编译）与 `yacut effect check` / `yacut effect pack` 指导（详见 `references/lua-vector-and-shaders.md`）。
 - [ ] **（后续联动 `YACut-cli` 字幕 Phase 2）外挂 `subtitle` 轨局部特效支持**：在现有整轨全局 `text_style` 基础上，支持对外挂 `.srt` / `.asr.json` 字幕按句/词或关键词声明局部 `spans[]` 与局部 `[start, end)` `.yafx` 特效覆盖（未完成）。
 
 ### 2. 前置分发、测试与打包

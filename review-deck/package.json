@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check ui/src mcp scripts",
     "lint:fix": "biome check --write ui/src mcp scripts",
+    "check:skills": "node ../scripts/check-skills.mjs",
     "build:ui": "vite build",
     "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/mcp-server.cjs",
     "build": "npm run typecheck && npm run build:ui && npm run build:mcp",
