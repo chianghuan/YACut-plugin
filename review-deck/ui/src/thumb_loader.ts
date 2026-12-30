@@ -6,8 +6,8 @@ export interface ThumbRequest {
   onReady: (blobUrl: string) => void;
 }
 
-const MAX_CONCURRENT = 4;
-const MAX_BLOB_CACHE = 640;
+const MAX_CONCURRENT = 6;
+const MAX_BLOB_CACHE = 1000;
 
 export class ThumbnailLoader {
   private readonly getOriginAndToken: () => { origin: string; token: string } | null;

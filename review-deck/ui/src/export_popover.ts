@@ -325,6 +325,18 @@ export class ExportPopoverController {
           <button type="button" class="export-browse-btn" data-action="browse" ${isRunning || this.browsing ? 'disabled' : ''}>${m.exportBrowseBtn}</button>
         </div>
       </div>
+      <div class="export-field">
+        <label class="pop-label">${m.exportFpsLabel}</label>
+        <select class="export-select" data-field="fps" ${isRunning || isAudioOnly ? 'disabled' : ''}>
+          ${opt('', this.fps, m.exportFollowPreset)}
+          ${opt('24', this.fps, '24 fps')}
+          ${opt('25', this.fps, '25 fps')}
+          ${opt('30', this.fps, '30 fps')}
+          ${opt('50', this.fps, '50 fps')}
+          ${opt('60', this.fps, '60 fps')}
+          ${opt('120', this.fps, '120 fps')}
+        </select>
+      </div>
       <div class="export-more-row">
         <button type="button" class="export-more-btn" data-action="toggle-more" ${isRunning ? 'disabled' : ''}>
           <span>${this.showMore ? '▾' : '▸'}</span>
@@ -345,17 +357,6 @@ export class ExportPopoverController {
               ${opt('1080p', this.resolution, '1080p')}
               ${opt('720p', this.resolution, '720p')}
               ${opt('480p', this.resolution, '480p')}
-            </select>
-          </div>
-          <div class="export-field">
-            <label class="pop-label">${m.exportFpsLabel}</label>
-            <select class="export-select" data-field="fps" ${isRunning || isAudioOnly ? 'disabled' : ''}>
-              ${opt('', this.fps, m.exportFollowPreset)}
-              ${opt('24', this.fps, '24 fps')}
-              ${opt('25', this.fps, '25 fps')}
-              ${opt('30', this.fps, '30 fps')}
-              ${opt('50', this.fps, '50 fps')}
-              ${opt('60', this.fps, '60 fps')}
             </select>
           </div>
           <div class="export-field">

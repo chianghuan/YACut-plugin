@@ -21571,10 +21571,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                 type: "aux_pane",
                 title: "YACut Review Deck",
                 hideFloatingComposer: true
-              },
-              {
-                type: "global",
-                title: "YACut Review Deck"
               }
             ]
           }

@@ -109,9 +109,19 @@ export interface TimelineClipItem {
   effects: TimelineEffectItem[];
 }
 
+export interface TimelineTrackMatte {
+  track?: string;
+  from_effect?: string;
+  port?: string;
+  mode?: string;
+  invert?: boolean;
+}
+
 export interface TimelineTrackItem {
   id: string;
   kind: 'video' | 'audio' | 'subtitle' | 'effect';
+  guide?: boolean;
+  matte?: TimelineTrackMatte;
   clips: TimelineClipItem[];
   transitions: TimelineTransitionItem[];
 }
@@ -122,6 +132,20 @@ export interface TimelineMessage {
   fps: number;
   canvas?: { width: number; height: number };
   tracks: TimelineTrackItem[];
+}
+
+export interface ClipBoundsMessage {
+  type: 'clip_bounds';
+  req_id: number;
+  track_id: string;
+  clip_id: string;
+  pts_ns: number;
+  visible: boolean;
+  clipped_empty?: boolean;
+  corners: Array<{ x: number; y: number }>;
+  aabb: { min_x: number; min_y: number; max_x: number; max_y: number } | null;
+  anchor: { x: number; y: number } | null;
+  rotation_deg: number;
 }
 
 export interface PreviewConnectionInfo {
@@ -171,6 +195,7 @@ export type ClientCommand =
   | { type: 'cancel_export' }
   | { type: 'browse_save_path'; default_path?: string; format?: string }
   | { type: 'get_draft_json' }
+  | { type: 'get_clip_bounds'; req_id: number; track_id: string; clip_id: string; pts_ns: number }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

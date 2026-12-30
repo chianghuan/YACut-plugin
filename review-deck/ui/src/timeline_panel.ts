@@ -7,6 +7,7 @@ import {
   buildTracksDom,
   extractTimelineTarget,
   findTimelineTargetElement,
+  isCompactTrack,
   msToPx,
   msToX,
   parseSidecarSubtitleMetaFromDraftJson,
@@ -18,7 +19,17 @@ import {
   TIMELINE_PAD_X,
   updateStickyClipOverlays,
 } from './timeline_dom';
-import { TimelineThumbnailStripRenderer } from './timeline_thumbs';
+import { type ScheduleThumbsOptions, TimelineThumbnailStripRenderer } from './timeline_thumbs';
+import { TimelineWaveformRenderer } from './timeline_waveforms';
+
+export interface HoveredTimelineClip {
+  trackId: string;
+  clipId: string;
+  label: string;
+  type: string;
+  startMs: number;
+  endMs: number;
+}
 
 export interface TimelinePanelDeps {
   clock: TimelinePlayheadClock;
@@ -43,17 +54,26 @@ export interface TimelinePanelDeps {
     anchorClientX?: number,
   ) => void;
   onEditNote?: (note: ReviewStickyNote) => void;
+  onHoverClip?: (clip: HoveredTimelineClip | null) => void;
 }
 
 const MAX_PX_PER_SEC = 2000; // Up to 20px per 10ms minor tick (50ms major tick = 100px)
 const TL_HEIGHT_STORAGE_KEY = 'yacut_review_deck_tl_height';
-const DEFAULT_TL_HEIGHT_PX = 176;
+const DEFAULT_TL_HEIGHT_PX = 240;
 const MIN_TL_HEIGHT_PX = 92;
+const TRACK_HEIGHT_VIDEO_PX = 48;
+const TRACK_HEIGHT_COMPACT_PX = 30;
+const EXTRA_TRACK_ROW_PX = 36;
+const RULERS_AND_CHROME_PX = 41; // top ruler (22) + bottom ruler (11) + scrollbar/border (8)
+const MAX_AUTO_TRACK_ROWS = 10;
 
 export class TimelinePanelController {
   private readonly deps: TimelinePanelDeps;
+  private readonly bodyEl: HTMLElement;
+  private readonly gridEl: HTMLElement | null;
   private readonly clock: TimelinePlayheadClock;
   private readonly thumbs: TimelineThumbnailStripRenderer;
+  private readonly waveforms: TimelineWaveformRenderer;
   private readonly resizeObserver: ResizeObserver;
 
   private timeline: TimelineMessage | null = null;
@@ -75,21 +95,33 @@ export class TimelinePanelController {
   private selectedEl: HTMLElement | null = null;
   private editingNoteId: string | null = null;
   private panelHeightPx = DEFAULT_TL_HEIGHT_PX;
+  private hasCustomHeight = false;
   private lastScrollWidth = 0;
+  private lastScrollLeft = 0;
   private scrubRafId: number | null = null;
   private pendingScrubNs: number | null = null;
+  private lastPointerClientX = 0;
+  private autoScrollRafId: number | null = null;
+  private autoScrollLastTs = 0;
+  private autoScrollFrac = 0;
+  private hoveredClipKey: string | null = null;
+  private hoveredMatteChipEl: HTMLElement | null = null;
+  private matteTooltipEl: HTMLElement | null = null;
 
   constructor(deps: TimelinePanelDeps) {
     this.deps = deps;
+    this.bodyEl = deps.scrollEl.closest<HTMLElement>('.timeline-body') ?? deps.scrollEl;
+    this.gridEl = deps.scrollEl.closest<HTMLElement>('.timeline-grid');
     this.clock = deps.clock;
     this.clock.onPtsChange(() => this.updatePlayheadPosition());
     this.thumbs = new TimelineThumbnailStripRenderer(deps.getOriginAndToken);
+    this.waveforms = new TimelineWaveformRenderer(deps.getOriginAndToken);
     this.restorePanelHeight();
     this.bindEvents();
     this.bindResizeHandle();
     this.resizeObserver = new ResizeObserver(() => {
       if (!this.expanded || !this.timeline) return;
-      const width = this.deps.scrollEl.clientWidth;
+      const width = this.getTrackViewportWidth();
       if (width <= 0 || width === this.lastScrollWidth) return;
       this.lastScrollWidth = width;
       if (this.fitMode) {
@@ -98,7 +130,7 @@ export class TimelinePanelController {
         this.scheduleThumbs(90);
       }
     });
-    this.resizeObserver.observe(this.deps.scrollEl);
+    this.resizeObserver.observe(this.bodyEl);
   }
 
   public setLoaded(loaded: boolean): void {
@@ -106,6 +138,8 @@ export class TimelinePanelController {
     this.deps.toggleBtn.disabled = !loaded;
     if (!loaded) {
       this.sidecarMeta.clear();
+      this.clearHoveredClip();
+      this.clearHoveredMatteChip();
       if (this.expanded) {
         this.setExpanded(false);
       }
@@ -115,10 +149,16 @@ export class TimelinePanelController {
   public setTimeline(timeline: TimelineMessage): void {
     this.timeline = timeline;
     this.sidecarMeta.clear();
+    this.waveforms.clearCache();
+    this.clearHoveredClip();
+    this.clearHoveredMatteChip();
     this.clock.setDurationMs(timeline.duration_ms);
     this.domBuilt = false;
     this.lastScrollWidth = 0;
     this.deps.toggleBtn.disabled = !this.loaded || timeline.tracks.length === 0;
+    if (!this.hasCustomHeight) {
+      this.applyPanelHeight(this.computeAutoPanelHeight(), false);
+    }
     if (this.expanded) {
       if (this.fitMode) {
         this.applyFitZoom();
@@ -139,7 +179,7 @@ export class TimelinePanelController {
     if (this.domBuilt) {
       buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec, this.sidecarMeta);
       this.renderNotePins();
-      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
+      updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
       this.scheduleThumbs(20);
     }
   }
@@ -169,7 +209,7 @@ export class TimelinePanelController {
     if (this.domBuilt && this.timeline) {
       buildTracksDom(this.deps.tracksEl, this.timeline, this.pxPerSec, this.sidecarMeta);
       this.renderNotePins();
-      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
+      updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
       this.scheduleThumbs(20);
     }
   }
@@ -188,15 +228,16 @@ export class TimelinePanelController {
     if (el) {
       el.classList.add('is-selected');
       this.selectedEl = el;
-      const bodyEl = this.deps.scrollEl.closest<HTMLElement>('.timeline-body');
+      const bodyEl = this.bodyEl;
       if (this.expanded && bodyEl) {
         const bodyRect = bodyEl.getBoundingClientRect();
+        const visibleBottom = bodyRect.top + bodyEl.clientHeight;
         const elRect = el.getBoundingClientRect();
-        if (bodyRect.height > 0) {
+        if (bodyEl.clientHeight > 0) {
           if (elRect.top < bodyRect.top) {
             bodyEl.scrollTop = Math.max(0, bodyEl.scrollTop - (bodyRect.top - elRect.top + 8));
-          } else if (elRect.bottom > bodyRect.bottom) {
-            bodyEl.scrollTop += elRect.bottom - bodyRect.bottom + 8;
+          } else if (elRect.bottom > visibleBottom) {
+            bodyEl.scrollTop += elRect.bottom - visibleBottom + 8;
           }
         }
       }
@@ -210,7 +251,7 @@ export class TimelinePanelController {
 
   public getNoteAnchorClientX(note: ReviewStickyNote): number | null {
     if (!this.expanded) return null;
-    const scrollRect = this.deps.scrollEl.getBoundingClientRect();
+    const scrollRect = this.getTrackViewportRect();
     if (scrollRect.width <= 10) return null;
 
     const clampToScroll = (x: number): number =>
@@ -276,15 +317,24 @@ export class TimelinePanelController {
 
   public clearCache(): void {
     this.thumbs.clearCache();
+    this.waveforms.clearCache();
   }
 
   public dispose(): void {
+    this.clearHoveredClip();
+    this.clearHoveredMatteChip();
+    if (this.matteTooltipEl) {
+      this.matteTooltipEl.remove();
+      this.matteTooltipEl = null;
+    }
     this.resizeObserver.disconnect();
+    this.stopAutoScrollLoop();
     if (this.scrubRafId !== null) {
       window.cancelAnimationFrame(this.scrubRafId);
       this.scrubRafId = null;
     }
     this.thumbs.dispose();
+    this.waveforms.dispose();
   }
 
   public setExpanded(next: boolean): void {
@@ -292,6 +342,10 @@ export class TimelinePanelController {
     this.expanded = next;
     if (!next) {
       this.lastScrollWidth = 0;
+      this.clearHoveredClip();
+      this.clearHoveredMatteChip();
+    } else if (!this.hasCustomHeight && this.timeline) {
+      this.applyPanelHeight(this.computeAutoPanelHeight(), false);
     }
     this.deps.footerEl.dataset.expanded = next ? 'true' : 'false';
     this.deps.toggleBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
@@ -301,7 +355,7 @@ export class TimelinePanelController {
         if (this.fitMode) {
           this.applyFitZoom();
         } else {
-          this.syncLayout(!this.domBuilt);
+          this.syncLayout(!this.domBuilt, true);
         }
       });
     }
@@ -316,8 +370,23 @@ export class TimelinePanelController {
     }
   }
 
+  private computeAutoPanelHeight(): number {
+    if (!this.timeline || this.timeline.tracks.length === 0) {
+      return DEFAULT_TL_HEIGHT_PX;
+    }
+    const tracks = this.timeline.tracks;
+    const targetRows = Math.min(MAX_AUTO_TRACK_ROWS, tracks.length + 2);
+    const visibleTracks = Math.min(tracks.length, targetRows);
+    let tracksHeight = 0;
+    for (let i = 0; i < visibleTracks; i += 1) {
+      tracksHeight += isCompactTrack(tracks[i]) ? TRACK_HEIGHT_COMPACT_PX : TRACK_HEIGHT_VIDEO_PX;
+    }
+    const extraRows = Math.max(0, targetRows - visibleTracks);
+    return RULERS_AND_CHROME_PX + tracksHeight + extraRows * EXTRA_TRACK_ROW_PX;
+  }
+
   private clampPanelHeight(raw: number): number {
-    const maxH = Math.max(160, Math.min(480, Math.floor(window.innerHeight * 0.55)));
+    const maxH = Math.max(220, Math.min(540, Math.floor(window.innerHeight * 0.6)));
     return Math.round(Math.max(MIN_TL_HEIGHT_PX, Math.min(maxH, raw)));
   }
 
@@ -337,12 +406,14 @@ export class TimelinePanelController {
     try {
       const saved = Number(window.localStorage.getItem(TL_HEIGHT_STORAGE_KEY));
       if (Number.isFinite(saved) && saved >= MIN_TL_HEIGHT_PX) {
+        this.hasCustomHeight = true;
         this.applyPanelHeight(saved, false);
         return;
       }
     } catch {
       // Ignore storage errors.
     }
+    this.hasCustomHeight = false;
     this.applyPanelHeight(DEFAULT_TL_HEIGHT_PX, false);
   }
 
@@ -357,7 +428,13 @@ export class TimelinePanelController {
 
     handle.addEventListener('dblclick', (ev) => {
       ev.preventDefault();
-      this.applyPanelHeight(DEFAULT_TL_HEIGHT_PX, true);
+      this.hasCustomHeight = false;
+      try {
+        window.localStorage.removeItem(TL_HEIGHT_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
+      this.applyPanelHeight(this.computeAutoPanelHeight(), false);
     });
 
     handle.addEventListener('pointerdown', (ev: PointerEvent) => {
@@ -393,6 +470,7 @@ export class TimelinePanelController {
       } catch {
         // Ignore.
       }
+      this.hasCustomHeight = true;
       this.applyPanelHeight(this.panelHeightPx, true);
     };
 
@@ -412,24 +490,31 @@ export class TimelinePanelController {
         if (!this.expanded || !this.timeline) return;
         if (ev.shiftKey || (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) && Math.abs(ev.deltaX) > 0)) {
           const delta = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
-          this.deps.scrollEl.scrollLeft += delta;
+          this.bodyEl.scrollLeft += delta;
           ev.preventDefault();
           return;
         }
         if (ev.deltaY !== 0) {
           ev.preventDefault();
-          const rect = this.deps.scrollEl.getBoundingClientRect();
-          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - rect.left);
+          const viewport = this.getTrackViewportRect();
+          this.zoomBy(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - viewport.left);
         }
       },
       { passive: false },
     );
 
-    this.deps.scrollEl.addEventListener('scroll', () => {
+    this.bodyEl.addEventListener('scroll', () => {
       if (!this.expanded) return;
-      this.renderRulers();
-      updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
-      this.scheduleThumbs(60);
+      if (this.hoveredMatteChipEl) {
+        this.clearHoveredMatteChip();
+      }
+      const nextScrollLeft = this.bodyEl.scrollLeft;
+      if (nextScrollLeft !== this.lastScrollLeft) {
+        this.lastScrollLeft = nextScrollLeft;
+        this.renderRulers();
+        updateStickyClipOverlays(this.deps.tracksEl, nextScrollLeft, this.pxPerSec);
+      }
+      this.scheduleThumbs(40, { throttle: true });
     });
 
     this.deps.contentEl.addEventListener('pointerdown', (ev: PointerEvent) => {
@@ -442,6 +527,7 @@ export class TimelinePanelController {
       this.scrubStarted = false;
       this.downClientX = ev.clientX;
       this.downClientY = ev.clientY;
+      this.lastPointerClientX = ev.clientX;
       const extracted = extractTimelineTarget(target);
       this.downTarget = extracted?.target ?? null;
       this.downElement = extracted?.el ?? null;
@@ -451,28 +537,26 @@ export class TimelinePanelController {
       } catch {
         // Ignore if capture unsupported.
       }
-      this.clock.beginScrub(this.clientXToPtsNs(ev.clientX));
+      const { clampedX } = this.clampScrubClientX(ev.clientX);
+      this.clock.beginScrub(this.clientXToPtsNs(clampedX));
     });
 
     this.deps.contentEl.addEventListener('pointermove', (ev: PointerEvent) => {
       if (!this.scrubbing || ev.pointerId !== this.scrubPointerId) return;
+      this.lastPointerClientX = ev.clientX;
       if (!this.scrubStarted) {
         if (Math.hypot(ev.clientX - this.downClientX, ev.clientY - this.downClientY) < 5) return;
         this.scrubStarted = true;
         this.deps.onScrubBegin();
       }
-      const ptsNs = this.clientXToPtsNs(ev.clientX);
+      const { clampedX, overshoot } = this.clampScrubClientX(ev.clientX);
+      const ptsNs = this.clientXToPtsNs(clampedX);
       this.clock.updateScrub(ptsNs);
-      this.pendingScrubNs = ptsNs;
-      if (this.scrubRafId === null) {
-        this.scrubRafId = window.requestAnimationFrame(() => {
-          this.scrubRafId = null;
-          if (this.scrubbing && this.scrubStarted && this.pendingScrubNs !== null) {
-            const nextPts = this.pendingScrubNs;
-            this.pendingScrubNs = null;
-            this.deps.onScrubTo(nextPts);
-          }
-        });
+      this.scheduleScrubSeek(ptsNs);
+      if (overshoot !== 0) {
+        this.ensureAutoScrollLoop();
+      } else {
+        this.stopAutoScrollLoop();
       }
     });
 
@@ -487,6 +571,7 @@ export class TimelinePanelController {
       this.downElement = null;
       this.scrubPointerId = null;
       this.pendingScrubNs = null;
+      this.stopAutoScrollLoop();
       if (this.scrubRafId !== null) {
         window.cancelAnimationFrame(this.scrubRafId);
         this.scrubRafId = null;
@@ -498,7 +583,8 @@ export class TimelinePanelController {
       } catch {
         // Ignore.
       }
-      const ptsNs = this.clientXToPtsNs(ev.clientX);
+      const { clampedX } = this.clampScrubClientX(ev.clientX);
+      const ptsNs = this.clientXToPtsNs(clampedX);
       this.clock.endScrub(ptsNs, !clickedTarget, 1000);
 
       if (wasDrag) {
@@ -509,7 +595,7 @@ export class TimelinePanelController {
           let anchorClientX = ev.clientX;
           if (clickedEl) {
             const elRect = clickedEl.getBoundingClientRect();
-            const scrollRect = this.deps.scrollEl.getBoundingClientRect();
+            const scrollRect = this.getTrackViewportRect();
             const visLeft = Math.max(scrollRect.left, elRect.left);
             const visRight = Math.min(scrollRect.right, elRect.right);
             if (visRight > visLeft) {
@@ -530,10 +616,301 @@ export class TimelinePanelController {
     };
     this.deps.contentEl.addEventListener('pointerup', finishScrub);
     this.deps.contentEl.addEventListener('pointercancel', finishScrub);
+
+    this.deps.tracksEl.addEventListener('pointerover', (ev: PointerEvent) => {
+      if (!this.expanded || !this.timeline) return;
+      const target = ev.target as HTMLElement | null;
+      const matteChipEl = target?.closest<HTMLElement>('.tl-matte-chip') ?? null;
+      if (matteChipEl !== this.hoveredMatteChipEl) {
+        this.setHoveredMatteChip(matteChipEl);
+      }
+      const clipEl = target?.closest<HTMLElement>('.tl-clip') ?? null;
+      const clip = clipEl ? this.extractHoveredClip(clipEl) : null;
+      const nextKey = clip ? `${clip.trackId}\0${clip.clipId}` : null;
+      if (nextKey !== this.hoveredClipKey) {
+        this.hoveredClipKey = nextKey;
+        this.deps.onHoverClip?.(clip);
+      }
+    });
+
+    this.deps.tracksEl.addEventListener('pointerleave', () => {
+      this.clearHoveredClip();
+      this.clearHoveredMatteChip();
+    });
+  }
+
+  private clearHoveredMatteChip(): void {
+    if (this.hoveredMatteChipEl !== null) {
+      this.hoveredMatteChipEl = null;
+    }
+    for (const el of this.deps.labelsEl.querySelectorAll('.is-matte-source-hovered')) {
+      el.classList.remove('is-matte-source-hovered');
+    }
+    for (const el of this.deps.tracksEl.querySelectorAll('.is-matte-source-hovered')) {
+      el.classList.remove('is-matte-source-hovered');
+    }
+    if (this.matteTooltipEl) {
+      this.matteTooltipEl.hidden = true;
+    }
+  }
+
+  private setHoveredMatteChip(chipEl: HTMLElement | null): void {
+    this.clearHoveredMatteChip();
+    if (!chipEl) return;
+    this.hoveredMatteChipEl = chipEl;
+
+    const matteTrack = chipEl.dataset.matteTrack ?? '';
+    const matteEffect = chipEl.dataset.matteEffect ?? '';
+    const mattePort = chipEl.dataset.mattePort ?? '';
+    const rawMode = chipEl.dataset.matteMode ?? 'alpha';
+    const inverted = chipEl.dataset.matteInvert === '1';
+
+    if (matteTrack) {
+      const escaped = CSS.escape(matteTrack);
+      this.deps.labelsEl
+        .querySelector(`.tl-label-row[data-track-id="${escaped}"]`)
+        ?.classList.add('is-matte-source-hovered');
+      this.deps.tracksEl
+        .querySelector(`.tl-track-lane[data-track-id="${escaped}"]`)
+        ?.classList.add('is-matte-source-hovered');
+    } else if (matteEffect) {
+      const escaped = CSS.escape(matteEffect);
+      for (const el of this.deps.tracksEl.querySelectorAll(
+        `.tl-fx-chip[data-effect-id="${escaped}"]`,
+      )) {
+        el.classList.add('is-matte-source-hovered');
+      }
+    }
+
+    this.showMatteTooltip(chipEl, {
+      mode: rawMode,
+      inverted,
+      track: matteTrack,
+      effect: matteEffect,
+      port: mattePort,
+    });
+  }
+
+  private showMatteTooltip(
+    chipEl: HTMLElement,
+    info: { mode: string; inverted: boolean; track: string; effect: string; port: string },
+  ): void {
+    if (!this.matteTooltipEl) {
+      const tip = document.createElement('div');
+      tip.className = 'tl-matte-tooltip';
+      tip.setAttribute('role', 'tooltip');
+      tip.hidden = true;
+      this.deps.footerEl.appendChild(tip);
+      this.matteTooltipEl = tip;
+    }
+
+    const isZh = getLocale().startsWith('zh');
+    const modeKey = info.mode.toLowerCase();
+    const isInv = info.inverted || modeKey.includes('inv');
+    const isLuma = modeKey.includes('luma');
+    let modeLabel: string;
+    if (isZh) {
+      if (isLuma) {
+        modeLabel = isInv ? '反相亮度蒙版' : '亮度蒙版';
+      } else {
+        modeLabel = isInv ? '反相 Alpha 蒙版' : 'Alpha 蒙版';
+      }
+    } else if (isLuma) {
+      modeLabel = isInv ? 'Inverted Luma Matte' : 'Luma Matte';
+    } else {
+      modeLabel = isInv ? 'Inverted Alpha Matte' : 'Alpha Matte';
+    }
+
+    let sourceLine = '';
+    if (info.effect) {
+      if (isZh) {
+        sourceLine = info.port
+          ? `特效 ${info.effect} · 端口 ${info.port}`
+          : `特效 ${info.effect}`;
+      } else {
+        sourceLine = info.port
+          ? `Effect ${info.effect} · port ${info.port}`
+          : `Effect ${info.effect}`;
+      }
+    } else if (info.track) {
+      sourceLine = isZh ? `轨道 ${info.track}` : `Track ${info.track}`;
+    }
+
+    this.matteTooltipEl.innerHTML = '';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'tl-matte-tooltip-mode';
+    titleEl.textContent = `◐ ${modeLabel}`;
+    this.matteTooltipEl.appendChild(titleEl);
+    if (sourceLine) {
+      const sepEl = document.createElement('span');
+      sepEl.className = 'tl-matte-tooltip-sep';
+      sepEl.textContent = '·';
+      const srcEl = document.createElement('span');
+      srcEl.className = 'tl-matte-tooltip-source';
+      srcEl.textContent = sourceLine;
+      this.matteTooltipEl.append(sepEl, srcEl);
+    }
+
+    this.matteTooltipEl.hidden = false;
+    const chipRect = chipEl.getBoundingClientRect();
+    const tipRect = this.matteTooltipEl.getBoundingClientRect();
+    const margin = 8;
+    const gap = 8;
+    let left = chipRect.right + gap;
+    if (left + tipRect.width > window.innerWidth - margin) {
+      left = Math.max(margin, chipRect.left - tipRect.width - gap);
+    }
+    let top = chipRect.top + chipRect.height * 0.5 - tipRect.height * 0.5;
+    top = Math.max(margin, Math.min(window.innerHeight - tipRect.height - margin, top));
+    this.matteTooltipEl.style.left = `${left.toFixed(1)}px`;
+    this.matteTooltipEl.style.top = `${top.toFixed(1)}px`;
+  }
+
+  private clearHoveredClip(): void {
+    if (this.hoveredClipKey !== null) {
+      this.hoveredClipKey = null;
+      this.deps.onHoverClip?.(null);
+    }
+  }
+
+  private extractHoveredClip(clipEl: HTMLElement): HoveredTimelineClip | null {
+    const trackId = clipEl.dataset.trackId ?? '';
+    const clipId = clipEl.dataset.clipId ?? '';
+    const type = clipEl.dataset.type ?? '';
+    if (!trackId || !clipId || type === 'audio' || type === 'subtitle-sidecar') {
+      return null;
+    }
+    const startMs = Number(clipEl.dataset.startMs ?? '0');
+    const endMs = Number(clipEl.dataset.endMs ?? '0');
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+      return null;
+    }
+    return {
+      trackId,
+      clipId,
+      label: clipEl.dataset.label ?? clipId,
+      type,
+      startMs,
+      endMs,
+    };
+  }
+
+  private getLabelsWidth(): number {
+    return this.deps.labelsEl.offsetWidth || 108;
+  }
+
+  private getTrackViewportWidth(): number {
+    return Math.max(0, this.bodyEl.clientWidth - this.getLabelsWidth());
+  }
+
+  private getTrackViewportRect(): { left: number; right: number; width: number } {
+    const bodyRect = this.bodyEl.getBoundingClientRect();
+    const left = bodyRect.left + this.getLabelsWidth();
+    const right = bodyRect.left + this.bodyEl.clientWidth;
+    return { left, right, width: Math.max(0, right - left) };
+  }
+
+  /**
+   * Clamps a pointer clientX to the visible track viewport inset by TIMELINE_PAD_X
+   * on both sides, returning the clamped X and signed overshoot distance in pixels.
+   */
+  private clampScrubClientX(clientX: number): { clampedX: number; overshoot: number } {
+    const viewport = this.getTrackViewportRect();
+    if (viewport.width <= 0) {
+      return { clampedX: clientX, overshoot: 0 };
+    }
+    const pad = Math.min(TIMELINE_PAD_X, viewport.width * 0.25);
+    const minX = viewport.left + pad;
+    const maxX = viewport.right - pad;
+    if (clientX < minX) {
+      return { clampedX: minX, overshoot: clientX - minX };
+    }
+    if (clientX > maxX) {
+      return { clampedX: maxX, overshoot: clientX - maxX };
+    }
+    return { clampedX: clientX, overshoot: 0 };
+  }
+
+  private scheduleScrubSeek(ptsNs: number): void {
+    this.pendingScrubNs = ptsNs;
+    if (this.scrubRafId === null) {
+      this.scrubRafId = window.requestAnimationFrame(() => {
+        this.scrubRafId = null;
+        if (this.scrubbing && this.scrubStarted && this.pendingScrubNs !== null) {
+          const nextPts = this.pendingScrubNs;
+          this.pendingScrubNs = null;
+          this.deps.onScrubTo(nextPts);
+        }
+      });
+    }
+  }
+
+  private ensureAutoScrollLoop(): void {
+    if (this.autoScrollRafId !== null) return;
+    this.autoScrollLastTs = performance.now();
+    this.autoScrollFrac = 0;
+    const tick = (now: number) => {
+      this.autoScrollRafId = null;
+      if (!this.scrubbing || !this.scrubStarted || !this.expanded) return;
+
+      const { clampedX, overshoot } = this.clampScrubClientX(this.lastPointerClientX);
+      if (overshoot === 0) {
+        this.autoScrollFrac = 0;
+        return;
+      }
+
+      const maxScrollLeft = Math.max(0, this.bodyEl.scrollWidth - this.bodyEl.clientWidth);
+      const prevScrollLeft = this.bodyEl.scrollLeft;
+      if (
+        maxScrollLeft <= 0 ||
+        (overshoot < 0 && prevScrollLeft <= 0) ||
+        (overshoot > 0 && prevScrollLeft >= maxScrollLeft)
+      ) {
+        this.autoScrollFrac = 0;
+        return;
+      }
+
+      const dtSec = Math.min(0.05, Math.max(0.001, (now - this.autoScrollLastTs) / 1000));
+      this.autoScrollLastTs = now;
+
+      const dist = Math.abs(overshoot);
+      const speedPxPerSec = Math.min(2400, 35 + dist * 4.5 + dist * dist * 0.035);
+      const deltaPx = Math.sign(overshoot) * speedPxPerSec * dtSec;
+
+      this.autoScrollFrac += deltaPx;
+      const wholePx =
+        this.autoScrollFrac > 0 ? Math.floor(this.autoScrollFrac) : Math.ceil(this.autoScrollFrac);
+      if (wholePx !== 0) {
+        this.autoScrollFrac -= wholePx;
+        const nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, prevScrollLeft + wholePx));
+        if (nextScrollLeft !== prevScrollLeft) {
+          this.bodyEl.scrollLeft = nextScrollLeft;
+          this.lastScrollLeft = this.bodyEl.scrollLeft;
+          this.renderRulers();
+          updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
+          this.scheduleThumbs(32, { throttle: true });
+
+          const ptsNs = this.clientXToPtsNs(clampedX);
+          this.clock.updateScrub(ptsNs);
+          this.scheduleScrubSeek(ptsNs);
+        }
+      }
+
+      this.autoScrollRafId = window.requestAnimationFrame(tick);
+    };
+    this.autoScrollRafId = window.requestAnimationFrame(tick);
+  }
+
+  private stopAutoScrollLoop(): void {
+    if (this.autoScrollRafId !== null) {
+      window.cancelAnimationFrame(this.autoScrollRafId);
+      this.autoScrollRafId = null;
+    }
+    this.autoScrollFrac = 0;
   }
 
   private minPxPerSec(): number {
-    const viewW = Math.max(160, this.deps.scrollEl.clientWidth - TIMELINE_PAD_X * 2);
+    const viewW = Math.max(160, this.getTrackViewportWidth() - TIMELINE_PAD_X * 2);
     const durSec = Math.max(0.5, this.clock.currentDurationMs / 1000);
     return Math.max(4, viewW / durSec);
   }
@@ -542,7 +919,8 @@ export class TimelinePanelController {
     this.fitMode = true;
     this.pxPerSec = Math.min(MAX_PX_PER_SEC, this.minPxPerSec());
     this.syncLayout(!this.domBuilt);
-    this.deps.scrollEl.scrollLeft = 0;
+    this.bodyEl.scrollLeft = 0;
+    this.lastScrollLeft = 0;
   }
 
   private zoomBy(factor: number, anchorViewportX?: number): void {
@@ -556,17 +934,18 @@ export class TimelinePanelController {
     this.fitMode = enteringFit;
 
     const anchorX =
-      typeof anchorViewportX === 'number' ? anchorViewportX : this.deps.scrollEl.clientWidth * 0.5;
+      typeof anchorViewportX === 'number' ? anchorViewportX : this.getTrackViewportWidth() * 0.5;
     const anchorTimeSec =
-      Math.max(0, this.deps.scrollEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
+      Math.max(0, this.bodyEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
 
     this.pxPerSec = nextPps;
-    this.syncLayout(false);
-    this.deps.scrollEl.scrollLeft = enteringFit
+    this.syncLayout(false, false);
+    this.bodyEl.scrollLeft = enteringFit
       ? 0
       : Math.max(0, TIMELINE_PAD_X + anchorTimeSec * nextPps - anchorX);
+    this.lastScrollLeft = this.bodyEl.scrollLeft;
     this.renderRulers();
-    updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
+    updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
   }
 
   private clientXToPtsNs(clientX: number): number {
@@ -576,24 +955,62 @@ export class TimelinePanelController {
     return Math.round(ms * 1_000_000);
   }
 
-  private updatePlayheadPosition(): void {
+  private ensurePlayheadVisible(): void {
+    if (!this.expanded || this.scrubbing || this.fitMode || this.clock.currentDurationMs <= 0) {
+      return;
+    }
+    const viewW = this.getTrackViewportWidth();
+    if (viewW <= 0) return;
+    const maxScrollLeft = Math.max(0, this.bodyEl.scrollWidth - this.bodyEl.clientWidth);
+    if (maxScrollLeft <= 0) return;
+
+    const pad = Math.min(TIMELINE_PAD_X, viewW * 0.25);
+    const x = msToX(this.clock.currentPtsNs / 1_000_000, this.pxPerSec);
+    const scrollLeft = this.bodyEl.scrollLeft;
+    const visibleMinX = scrollLeft + pad;
+    const visibleMaxX = scrollLeft + viewW - pad;
+
+    let nextScrollLeft: number | null = null;
+    if (x < visibleMinX) {
+      nextScrollLeft = Math.max(0, x - pad);
+    } else if (x > visibleMaxX) {
+      nextScrollLeft = Math.min(maxScrollLeft, x - (viewW - pad));
+    }
+
+    if (nextScrollLeft !== null && Math.abs(nextScrollLeft - scrollLeft) > 0.5) {
+      this.bodyEl.scrollLeft = nextScrollLeft;
+      this.lastScrollLeft = this.bodyEl.scrollLeft;
+      this.renderRulers();
+      updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
+      this.scheduleThumbs(32, { throttle: true });
+    }
+  }
+
+  private updatePlayheadPosition(reveal = true): void {
     if (!this.expanded || this.clock.currentDurationMs <= 0) return;
     const x = msToX(this.clock.currentPtsNs / 1_000_000, this.pxPerSec);
     this.deps.playheadEl.style.transform = `translateX(${x.toFixed(2)}px)`;
+    if (reveal) {
+      this.ensurePlayheadVisible();
+    }
   }
 
-  private syncLayout(rebuildDom: boolean): void {
+  private syncLayout(rebuildDom: boolean, revealPlayhead = rebuildDom): void {
     if (!this.timeline) return;
-    this.lastScrollWidth = this.deps.scrollEl.clientWidth;
+    const labelsW = this.getLabelsWidth();
+    const viewW = this.getTrackViewportWidth();
+    this.lastScrollWidth = viewW;
     if (this.fitMode) {
-      this.deps.scrollEl.style.overflowX = 'hidden';
+      this.bodyEl.style.overflowX = 'hidden';
+      if (this.gridEl) this.gridEl.style.width = '100%';
       this.deps.contentEl.style.width = '100%';
     } else {
-      this.deps.scrollEl.style.overflowX = 'auto';
+      this.bodyEl.style.overflowX = 'auto';
       const totalW = Math.max(
-        this.deps.scrollEl.clientWidth,
+        viewW,
         Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + TIMELINE_PAD_X * 2 + 12,
       );
+      if (this.gridEl) this.gridEl.style.width = `${labelsW + totalW}px`;
       this.deps.contentEl.style.width = `${totalW}px`;
     }
 
@@ -607,8 +1024,8 @@ export class TimelinePanelController {
     }
 
     this.renderRulers();
-    updateStickyClipOverlays(this.deps.tracksEl, this.deps.scrollEl.scrollLeft, this.pxPerSec);
-    this.updatePlayheadPosition();
+    updateStickyClipOverlays(this.deps.tracksEl, this.bodyEl.scrollLeft, this.pxPerSec);
+    this.updatePlayheadPosition(revealPlayhead);
     this.scheduleThumbs(rebuildDom ? 20 : 100);
   }
 
@@ -617,7 +1034,8 @@ export class TimelinePanelController {
     renderTimelineRulers({
       rulerEl: this.deps.rulerEl,
       rulerBottomEl: this.deps.rulerBottomEl,
-      scrollEl: this.deps.scrollEl,
+      scrollLeft: this.bodyEl.scrollLeft,
+      viewWidth: this.getTrackViewportWidth(),
       durationMs: this.clock.currentDurationMs,
       pxPerSec: this.pxPerSec,
       notes: this.notes,
@@ -638,15 +1056,18 @@ export class TimelinePanelController {
     this.syncEditingNoteHighlight();
   }
 
-  private scheduleThumbs(delayMs: number): void {
-    this.thumbs.schedule(delayMs, () => {
+  private scheduleThumbs(delayMs: number, opts?: ScheduleThumbsOptions): void {
+    const getContext = () => {
       if (!this.expanded || !this.timeline) return null;
       return {
-        scrollEl: this.deps.scrollEl,
+        scrollEl: this.bodyEl,
+        viewWidth: this.getTrackViewportWidth(),
         tracksEl: this.deps.tracksEl,
         timeline: this.timeline,
         pxPerSec: this.pxPerSec,
       };
-    });
+    };
+    this.thumbs.schedule(delayMs, getContext, opts);
+    this.waveforms.schedule(delayMs, getContext, opts);
   }
 }

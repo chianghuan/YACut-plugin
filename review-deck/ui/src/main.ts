@@ -14,6 +14,7 @@ import { PreviewControls } from './controls';
 import { DraftViewerModal } from './draft_viewer';
 import { ExportPopoverController } from './export_popover';
 import { HostBridge } from './host_bridge';
+import { HoverBoundsOverlayController } from './hover_bounds_overlay';
 import {
   getLocale,
   isRtlLocale,
@@ -80,6 +81,7 @@ function bootstrap(): void {
 
   const wsClient = new PreviewWsClient({
     onState: (state) => {
+      const prevDraftPath = lastState?.draft_path ?? '';
       lastState = state;
       playheadClock.syncFromServer(state.pts_ns, {
         durationNs: state.duration_ns,
@@ -94,6 +96,7 @@ function bootstrap(): void {
       timelinePanel.setLoaded(state.loaded);
       stickyNotes.syncTimeline();
       if (!state.loaded) {
+        hoverBounds.clearCache();
         renderer.clear();
         stickyNotes.reposition();
         if (pendingDraftToLoad) {
@@ -106,6 +109,9 @@ function bootstrap(): void {
           });
         }
       } else {
+        if (state.draft_path !== prevDraftPath) {
+          hoverBounds.clearCache();
+        }
         pendingDraftToLoad = null;
         stickyNotes.reposition();
       }
@@ -118,6 +124,7 @@ function bootstrap(): void {
       }
     },
     onTimeline: (msg) => {
+      hoverBounds.clearCache();
       timelinePanel.setTimeline(msg);
       if (timelinePanel.needsSidecarDraftMeta() && wsClient.isOpen()) {
         wsClient.send({ type: 'get_draft_json' });
@@ -146,6 +153,9 @@ function bootstrap(): void {
       draftViewer.applyDraftJson(res);
       timelinePanel.applyDraftJson(res);
     },
+    onClipBounds: (res) => {
+      hoverBounds.handleClipBounds(res);
+    },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
       playheadClock.syncFromServer(frame.ptsNs, {
@@ -158,6 +168,7 @@ function bootstrap(): void {
       controls.setConnectionStatus(status, detail);
       if (status === 'disconnected') {
         agentStatus.reset();
+        hoverBounds.clearCache();
       }
       if (status === 'connected' && pendingDraftToLoad) {
         const req = pendingDraftToLoad;
@@ -308,6 +319,17 @@ function bootstrap(): void {
     onUpdatedToast: (msg) => stickyNotes.showToast(msg),
   });
 
+  const hoverBounds = new HoverBoundsOverlayController({
+    svgEl: requireEl('hover-bounds-svg') as unknown as SVGSVGElement,
+    getVideoRectCss: () => renderer.getVideoRectCss(),
+    getPtsNs: () => playheadClock.currentPtsNs,
+    requestBounds: (req) => wsClient.send({ type: 'get_clip_bounds', ...req }),
+  });
+
+  playheadClock.onPtsChange((ptsNs) => {
+    hoverBounds.onPlayheadChange(ptsNs);
+  });
+
   const timelinePanel = new TimelinePanelController({
     clock: playheadClock,
     footerEl: requireEl('controls-footer'),
@@ -330,6 +352,9 @@ function bootstrap(): void {
     },
     onEditNote: (note) => {
       stickyNotes.openEditNote(note);
+    },
+    onHoverClip: (clip) => {
+      hoverBounds.setHoveredClip(clip);
     },
   });
 
@@ -434,6 +459,7 @@ function bootstrap(): void {
 
   renderer.setOnLayoutChange(() => {
     stickyNotes.reposition();
+    hoverBounds.reposition();
   });
 
   void bridge.init();
@@ -484,6 +510,7 @@ function bootstrap(): void {
   window.addEventListener('beforeunload', () => {
     rootResizeObserver.disconnect();
     playheadClock.dispose();
+    hoverBounds.dispose();
     timelinePanel.dispose();
     wsClient.disconnect();
     renderer.dispose();

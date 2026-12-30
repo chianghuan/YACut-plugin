@@ -1,6 +1,11 @@
 import { getLocale, msg } from './i18n';
 import { getCanvasToolsCopy } from './i18n/canvas_tools_i18n';
-import type { TimelineClipItem, TimelineMessage, TimelineTrackItem } from './protocol';
+import type {
+  TimelineClipItem,
+  TimelineMessage,
+  TimelineTrackItem,
+  TimelineTrackMatte,
+} from './protocol';
 import type { ReviewStickyNote, TimelineNoteTarget } from './sticky_notes_types';
 
 export interface SidecarSubtitleTrackMeta {
@@ -168,6 +173,19 @@ export function trackKindBadge(track: TimelineTrackItem): { text: string; tone: 
   return { text: 'VID', tone: 'video' };
 }
 
+function formatMatteSource(matte: TimelineTrackMatte): string {
+  if (matte.from_effect) {
+    return matte.port ? `${matte.from_effect}.${matte.port}` : matte.from_effect;
+  }
+  return matte.track ?? '';
+}
+
+function formatMatteTitle(matte: TimelineTrackMatte, source: string): string {
+  const mode = matte.mode ?? 'alpha';
+  const modePart = matte.invert && !mode.includes('invert') ? `${mode}, inverted` : mode;
+  return source ? `Matte (${modePart}) ← ${source}` : `Matte (${modePart})`;
+}
+
 export function renderTrackLabels(labelsEl: HTMLElement, tracks: TimelineTrackItem[]): void {
   labelsEl.innerHTML = '';
   const spacer = document.createElement('div');
@@ -177,7 +195,11 @@ export function renderTrackLabels(labelsEl: HTMLElement, tracks: TimelineTrackIt
   for (const track of tracks) {
     const compact = isCompactTrack(track);
     const row = document.createElement('div');
-    row.className = `tl-label-row tl-kind-${track.kind}${compact ? ' is-compact' : ''}`;
+    row.className = `tl-label-row tl-kind-${track.kind}${compact ? ' is-compact' : ''}${track.guide ? ' is-guide' : ''}`;
+    row.dataset.trackId = track.id;
+    if (track.guide) {
+      row.title = 'Guide / Matte source track';
+    }
     const kindInfo = trackKindBadge(track);
     const badge = document.createElement('span');
     badge.className = `tl-label-kind tl-badge-${kindInfo.tone}`;
@@ -185,8 +207,26 @@ export function renderTrackLabels(labelsEl: HTMLElement, tracks: TimelineTrackIt
     const name = document.createElement('span');
     name.className = 'tl-label-id';
     name.textContent = track.id;
-    name.title = track.id;
+    name.title = track.guide ? `${track.id} (Guide / Matte source track)` : track.id;
     row.append(badge, name);
+
+    if (track.matte) {
+      const matteSource = formatMatteSource(track.matte);
+      const matteIcon = document.createElement('span');
+      matteIcon.className = 'tl-label-matte-icon';
+      matteIcon.textContent = '◐';
+      matteIcon.title = formatMatteTitle(track.matte, matteSource);
+      row.appendChild(matteIcon);
+    }
+
+    if (track.guide) {
+      const guideTag = document.createElement('span');
+      guideTag.className = 'tl-label-guide-tag';
+      guideTag.textContent = 'GUIDE';
+      guideTag.title = 'Guide / Matte source track';
+      row.appendChild(guideTag);
+    }
+
     labelsEl.appendChild(row);
   }
 
@@ -198,7 +238,8 @@ export function renderTrackLabels(labelsEl: HTMLElement, tracks: TimelineTrackIt
 export function renderTimelineRulers(params: {
   rulerEl: HTMLElement;
   rulerBottomEl: HTMLElement;
-  scrollEl: HTMLElement;
+  scrollLeft: number;
+  viewWidth: number;
   durationMs: number;
   pxPerSec: number;
   notes: ReviewStickyNote[];
@@ -208,7 +249,8 @@ export function renderTimelineRulers(params: {
   const {
     rulerEl,
     rulerBottomEl,
-    scrollEl,
+    scrollLeft,
+    viewWidth,
     durationMs,
     pxPerSec,
     notes,
@@ -220,8 +262,7 @@ export function renderTimelineRulers(params: {
   const { majorMs, subDivs } = pickRulerStepMs(pxPerSec);
   const stepMs = majorMs / subDivs;
 
-  const scrollLeft = scrollEl.scrollLeft;
-  const viewW = Math.max(200, scrollEl.clientWidth);
+  const viewW = Math.max(200, viewWidth);
   const minVisibleMs = Math.max(0, ((scrollLeft - TIMELINE_PAD_X - 100) / pxPerSec) * 1000);
   const maxVisibleMs = Math.min(
     durationMs,
@@ -319,9 +360,29 @@ function createClipEl(
   title.title = displayBase;
   overlay.appendChild(title);
 
-  if (clip.effects.length > 0) {
+  const matteSource = track.matte ? formatMatteSource(track.matte) : '';
+  if (clip.effects.length > 0 || matteSource) {
     const fxRow = document.createElement('div');
     fxRow.className = 'tl-fx-chips';
+    if (track.matte && matteSource) {
+      const matteChip = document.createElement('span');
+      matteChip.className = 'tl-matte-chip';
+      matteChip.textContent = `◐ ${matteSource}`;
+      matteChip.dataset.matteMode = track.matte.mode ?? 'alpha';
+      if (track.matte.invert) {
+        matteChip.dataset.matteInvert = '1';
+      }
+      if (track.matte.track) {
+        matteChip.dataset.matteTrack = track.matte.track;
+      }
+      if (track.matte.from_effect) {
+        matteChip.dataset.matteEffect = track.matte.from_effect;
+      }
+      if (track.matte.port) {
+        matteChip.dataset.mattePort = track.matte.port;
+      }
+      fxRow.appendChild(matteChip);
+    }
     for (const fx of clip.effects) {
       const chip = document.createElement('span');
       chip.className = fx.bypass ? 'tl-fx-chip is-bypass' : 'tl-fx-chip';
@@ -408,7 +469,7 @@ export function buildTracksDom(
   for (const track of timeline.tracks) {
     const compact = isCompactTrack(track);
     const lane = document.createElement('div');
-    lane.className = `tl-track-lane tl-kind-${track.kind}${compact ? ' is-compact' : ''}`;
+    lane.className = `tl-track-lane tl-kind-${track.kind}${compact ? ' is-compact' : ''}${track.guide ? ' is-guide' : ''}`;
     lane.dataset.trackId = track.id;
 
     const clipEndById = new Map<string, number>();
