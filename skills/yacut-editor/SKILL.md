@@ -1,6 +1,6 @@
 ---
 name: yacut-editor
-description: "Deterministic local NLE video/audio editor powered by the `yacut` CLI: cut, trim, speed-change, grade HDR/Log/ACEScg footage, author word-level subtitles, Track Mattes, Lua 5.4 + Skia vector graphics, and plaintext GLSL shaders, analyze scenes and LUFS/BPM mix balance, preview in Review Deck, and export via Draft v1 JSON with built-in editorial craft guardrails and genre templates."
+description: "Deterministic local NLE video/audio editor powered by the `yacut` CLI: cut, trim, speed-change, grade HDR/Log/ACEScg footage, Chroma Key and shot-match LUTs, author word-level subtitles, Track Mattes, Lua 5.4 + Skia vector graphics, and plaintext GLSL shaders, analyze scenes and LUFS/BPM mix balance, preview in Review Deck, and export via Draft v1 JSON with built-in editorial craft guardrails and genre templates."
 license: MIT
 compatibility: Requires the local `yacut` CLI binary on PATH (installed separately from https://github.com/chianghuan/YACut-cli). Works offline on macOS, Linux, and Windows with terminal execution access.
 metadata:
@@ -61,6 +61,7 @@ Write a Mini Edit Plan (Fast-Path) or Standard Edit Script (Full Director SOP), 
 
 Load only what this edit needs:
 - **[references/draft-v1-cheat-sheet.md](references/draft-v1-cheat-sheet.md)**: Load when authoring `draft.json` (L3/L2/L1 layers, `graphic`, Track Matte `matte`/`guide`/`adjustment`, `text_style`, keyframes).
+- **[references/color-grading.md](references/color-grading.md)**: **Only when chroma keying, exposure/WB grading, anti-flicker smoothing, or shot-matching LUTs**—covers measure-first `yacut color analyze` / `yacut color match`, single-pass `builtin: "color_grade"` (WB + Log Levels + `.cube` Look LUT), pipeline order (`chroma_key.yafx` before `color_grade`/`levels.yafx`, `guide` Garbage Matte, `asset.idt.lut` vs Look LUT), and bundled `.yafx` discovery via `yacut effect list` / `yacut effect inspect`.
 - **[references/glsl-shaders.md](references/glsl-shaders.md)** / **[references/lua-vector.md](references/lua-vector.md)** (+ **[references/craft/motion-and-chart-design.md](references/craft/motion-and-chart-design.md)** for charts/KPIs/callouts): **Only when authoring custom GLSL shaders or Lua 5.4 + Skia vector graphics**—YACut embeds **glslang + SPIRV-Cross + Lua 5.4 + Skia**, letting you author custom transitions, filters, multi-pass HDR bloom, procedural charts, HUDs, and multi-outlet Track Mattes from scratch as plaintext `package.json` directories validated with `yacut effect check`.
 - **[references/recipes.md](references/recipes.md)**: Lazy-load **at most 1 matching recipe** under `references/recipes/*.md`. When iterating, patch **only L1 `params`**.
 
