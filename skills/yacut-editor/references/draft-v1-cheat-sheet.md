@@ -47,7 +47,7 @@ Composited bottom-to-top in array order (or by `clip.layer`).
 - `matte` (`video` only, acyclic — else `MATTE_DEPENDENCY_CYCLE`): `{ "track": "<id>", "mode"?: "alpha"|"inv_alpha"|"luma"|"inv_luma", "port"?: int|string }` OR `{ "from_effect": "<effect_id>", "port"?: int|string, "mode"?: ... }` (`track` & `from_effect` mutually exclusive; `mode` default `"alpha"`, `port` default `0` or port name e.g. `"mask"`). **Cannot** attach to or reference an `adjustment: true` track/effect, and cannot self-reference.
 - `guide` (`video` only, `bool`, default `false`): hidden matte source (not composited). Mutually exclusive with `adjustment`.
 - `adjustment` (`video` only, `bool`, default `false`): grades all layers below via `effects[]`. Omit `clips[]` for full-timeline `__track_adjustment__`, or add `"type": "adjustment"` clips for `[start, end)` intervals. Mutually exclusive with `guide`.
-- `effects`: `[{ "id", "asset", "kind"?: "filter" }]` or `{ "id", "builtin": "color_grade", "lut"?: "<asset_id>" }` (clips, tracks, and `adjustment: true` tracks; `"builtin"` and `"asset"` mutually exclusive).
+- `effects`: `[{ "id", "asset", "kind"?: "filter" }]`, `{ "id", "builtin": "clahe" }`, or `{ "id", "builtin": "color_grade", "lut"?: "<asset_id>" }` (clips, tracks, and `adjustment: true` tracks; `"builtin"` and `"asset"` mutually exclusive; `"clahe"` takes no `"lut"`).
 - Subtitle track optional: `asset` (`kind: "subtitle"`), `language`, `default` (≤1 track, else `MULTIPLE_DEFAULT_SUBTITLE_TRACKS`), `forced`, `sdh`, `offset_ms` (signed ms shift), `source_in_ms` (non-negative ms lead trim). *(Tip: `yacut extract-audio draft.json --resource-root . -o out.wav` also accepts a multi-track draft.)*
 
 ### Clip Fields
@@ -61,8 +61,10 @@ Composited bottom-to-top in array order (or by `clip.layer`).
 | `speed` / `reversed` / `preserve_pitch` | `1.0` / `false` / `true` | `speed > 0` (recommended `[0.25, 4.0]`); WSOLA pitch preservation |
 | `has_audio` | `true` (`video` only) | Set `false` to mute embedded audio (`graphic` is always mute) |
 | `text`, `font_asset`, `font_family`, `words[]` | `text` clips | Inline `clip.words[]` strictly requires `"text"` (not `"word"`) + `start_ms`/`end_ms` |
-| `effects[]` | `[]` (`video` track) | `{ "id", "asset", "start"?: uint32, "end"?: uint32, "kind"?: "filter" }` or `{ "id", "builtin": "color_grade", "lut"?: "<lut_asset>" }` on `video`/`image`/`text`/`graphic`. Array order sets execution order; `start`/`end` are 0-based **UTF-32** `[start, end)` valid **only on `text` clips**. |
+| `effects[]` | `[]` (`video` track) | `{ "id", "asset", "start"?: uint32, "end"?: uint32, "kind"?: "filter" }`, `{ "id", "builtin": "clahe" }`, or `{ "id", "builtin": "color_grade", "lut"?: "<lut_asset>" }` on `video`/`image`/`text`/`graphic`. Array order sets execution order (`chroma_key.yafx` → `clahe` → `color_grade`); `start`/`end` are 0-based **UTF-32** `[start, end)` valid **only on `text` clips**. |
 
+> **Built-in `clahe` (opt-in dehaze / local contrast)**: `{ "id": "fx_clahe", "builtin": "clahe" }` (no `"asset"`, no `"lut"`). Place after `builtin/chroma_key.yafx` and before `builtin: "color_grade"` solely on foggy/hazy/underwater/backlit clips with weak local contrast (omit on well-lit high-contrast shots). Optional keyframeable L1 `args` (clip-local ms): `clip_limit` (`f64`, `2.0`, `[1.0, 10.0]`), `tiles_x`/`tiles_y` (`i64`, `8`/`8`, `[2, 16]`), `strength` (`f64`, `0.5`, `[0.0, 1.0]`, `<= 0` skips pass), `global_blend` (`f64`, `0.25`, `[0.0, 1.0]`, keep `>= 0.20` on video to prevent pumping with deterministic seek; see [color-grading.md](color-grading.md)).
+>
 > **Built-in single-pass `color_grade`**: `{ "id": "fx_grade", "builtin": "color_grade", "lut"?: "<cube_asset>" }` runs optional WB (`wb_gain`), Log Levels (`in_black`/`in_white`/`gamma`/`out_black`/`out_white`), and `.cube` Look LUT (`lut_space`, `lut_intensity`, `intensity`) in 1 pass via L1 `params.effects.<id>.args` (skipping unset/identity steps; see [color-grading.md](color-grading.md)).
 
 ### Transition Fields (`video` tracks only)
