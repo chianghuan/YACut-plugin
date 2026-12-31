@@ -86,6 +86,12 @@ yacut color match <src> --ref <ref> -o work/b_to_a.cube [--strength 0.85] --json
 ```
 - Writes a relative POSIX `.cube` LUT under `--resource-root`. Register it in L3 `assets` and reference it via `"lut"` on `builtin: "color_grade"`—combining shot-match LUT + WB/Levels in a single pass (never `asset.idt.lut`).
 
+### F. Natural-Language Creative Looks (No `.cube` / No Reference)
+When the user requests a mood ("teal & orange", "faded film", "Japanese airy") with neither a `.cube` nor a reference image/shot, escalate in 3 steps:
+1. **Normalize first**: Run `yacut color analyze` + `builtin: "color_grade"` if the raw clip is flat, dark, or color-cast (lift `out_black` slightly for faded blacks, nudge `wb_gain` for warmth/coolness).
+2. **Bundled stylized filters**: Inspect and layer `filters/cinema_grade.yafx` (plus optional `filters/film_grain.yafx`, `filters/vignette.yafx`, or `filters/soft_glow.yafx`) downstream of `color_grade`.
+3. **Custom GLSL look**: Only when bundled filters cannot express the requested split-toning or custom RGB curve, load [glsl-shaders.md](glsl-shaders.md) and author a lightweight body-only `.yafx` filter, then verify with `inspect-video`.
+
 ---
 
 ## 3. Targeted Visual Verification (`inspect-video`)
