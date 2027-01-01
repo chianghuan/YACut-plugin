@@ -11,6 +11,7 @@ export interface ControlActions {
   onScrubEnd: (ptsNs: number) => void;
   onSetVolume: (volume: number) => void;
   onSetMute: (muted: boolean) => void;
+  onSetSpeed: (speed: number) => void;
   onLoadPath: (draftPath: string) => void;
 }
 
@@ -60,6 +61,8 @@ export class PreviewControls {
   private readonly iconVolOn: SVGElement;
   private readonly iconVolOff: SVGElement;
   private readonly volumeSlider: HTMLInputElement;
+  private readonly speedBtn: HTMLButtonElement;
+  private readonly speedPopover: HTMLElement;
 
   private loaded = false;
   private lastConnStatus: ConnectionStatus = 'connecting';
@@ -68,6 +71,8 @@ export class PreviewControls {
   private durationNs = 0;
   private muted = false;
   private volume = 1;
+  private speed = 1;
+  private static readonly SPEED_OPTIONS: readonly number[] = [4, 3, 2, 1.5, 1.25, 1, 0.75, 0.5];
 
   private isScrubbing = false;
   private scrubPointerId: number | null = null;
@@ -98,10 +103,14 @@ export class PreviewControls {
     this.iconVolOn = this.mustEl('icon-vol-on') as unknown as SVGElement;
     this.iconVolOff = this.mustEl('icon-vol-off') as unknown as SVGElement;
     this.volumeSlider = this.mustEl('volume-slider') as HTMLInputElement;
+    this.speedBtn = this.mustEl('speed-btn') as HTMLButtonElement;
+    this.speedPopover = this.mustEl('speed-popover');
 
+    this.buildSpeedPopover();
     this.bindEvents();
     this.actions.clock.onPtsChange((ptsNs) => this.renderTimeline(ptsNs));
     this.updateEnabledState();
+    this.renderSpeed();
   }
 
   private mustEl(id: string): HTMLElement {
@@ -121,6 +130,26 @@ export class PreviewControls {
       this.muted = !this.muted;
       this.renderVolume();
       this.actions.onSetMute(this.muted);
+    });
+
+    this.speedBtn.addEventListener('click', (ev: MouseEvent) => {
+      ev.stopPropagation();
+      if (!this.loaded) return;
+      const opening = this.speedPopover.hidden;
+      this.setSpeedPopoverOpen(opening);
+    });
+
+    document.addEventListener('click', (ev: MouseEvent) => {
+      if (this.speedPopover.hidden) return;
+      const target = ev.target as Node | null;
+      if (target && (this.speedPopover.contains(target) || this.speedBtn.contains(target))) return;
+      this.setSpeedPopoverOpen(false);
+    });
+
+    window.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !this.speedPopover.hidden) {
+        this.setSpeedPopoverOpen(false);
+      }
     });
 
     this.volumeSlider.addEventListener('input', () => {
@@ -271,6 +300,9 @@ export class PreviewControls {
     this.volume =
       typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
     this.muted = Boolean(state.muted);
+    if (typeof state.speed === 'number' && Number.isFinite(state.speed) && state.speed > 0) {
+      this.speed = Math.min(4, Math.max(0.25, state.speed));
+    }
 
     if (state.loaded && state.draft_path) {
       this.lastDraftPath = state.draft_path;
@@ -291,6 +323,7 @@ export class PreviewControls {
     this.renderPlayButton();
     this.renderTimeline(this.actions.clock.currentPtsNs);
     this.renderVolume();
+    this.renderSpeed();
   }
 
   public applyFrameState(state: PlaybackState): void {
@@ -376,7 +409,51 @@ export class PreviewControls {
     this.playBtn.disabled = disabled;
     this.muteBtn.disabled = disabled;
     this.volumeSlider.disabled = disabled;
+    this.speedBtn.disabled = disabled;
+    if (disabled) {
+      this.setSpeedPopoverOpen(false);
+    }
     this.scrubber.setAttribute('data-disabled', disabled ? 'true' : 'false');
+  }
+
+  private buildSpeedPopover(): void {
+    this.speedPopover.innerHTML = '';
+    for (const rate of PreviewControls.SPEED_OPTIONS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'speed-option';
+      btn.dataset.speed = String(rate);
+      btn.setAttribute('role', 'option');
+      btn.textContent = `${rate}x`;
+      btn.addEventListener('click', (ev: MouseEvent) => {
+        ev.stopPropagation();
+        if (!this.loaded) return;
+        this.speed = rate;
+        this.actions.clock.setSpeed(rate);
+        this.renderSpeed();
+        this.setSpeedPopoverOpen(false);
+        this.actions.onSetSpeed(rate);
+      });
+      this.speedPopover.appendChild(btn);
+    }
+  }
+
+  private setSpeedPopoverOpen(open: boolean): void {
+    this.speedPopover.hidden = !open;
+    this.speedBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  private renderSpeed(): void {
+    const label = `${Number(this.speed.toFixed(2))}x`;
+    this.speedBtn.textContent = label;
+    this.speedBtn.classList.toggle('is-active', Math.abs(this.speed - 1) > 1e-3);
+    const items = this.speedPopover.querySelectorAll<HTMLButtonElement>('.speed-option');
+    for (const item of items) {
+      const val = Number(item.dataset.speed);
+      const selected = Math.abs(val - this.speed) < 1e-3;
+      item.classList.toggle('is-selected', selected);
+      item.setAttribute('aria-selected', selected ? 'true' : 'false');
+    }
   }
 
   private renderPlayButton(): void {

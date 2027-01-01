@@ -70,6 +70,9 @@ function bootstrap(): void {
     onSetMute: (muted) => {
       wsClient.send({ type: 'set_mute', muted });
     },
+    onSetSpeed: (speed) => {
+      wsClient.send({ type: 'set_speed', speed });
+    },
     onLoadPath: (draftPath) => {
       if (wsClient.isOpen()) {
         wsClient.send({ type: 'load', draft_path: draftPath });
@@ -86,6 +89,7 @@ function bootstrap(): void {
       playheadClock.syncFromServer(state.pts_ns, {
         durationNs: state.duration_ns,
         playing: state.state === 'playing',
+        speed: state.speed,
         source: 'state',
       });
       controls.applyState(state);

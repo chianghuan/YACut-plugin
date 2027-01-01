@@ -17,6 +17,7 @@ export interface PreviewStateMessage {
   pts_ns: number;
   volume: number;
   muted: boolean;
+  speed?: number;
   error: string | null;
 }
 
@@ -175,6 +176,7 @@ export type ClientCommand =
   | { type: 'scrub_end'; pts_ns?: number }
   | { type: 'set_volume'; volume: number }
   | { type: 'set_mute'; muted: boolean }
+  | { type: 'set_speed'; speed: number }
   | { type: 'get_state' }
   | { type: 'set_review_notes'; notes: unknown[] }
   | { type: 'get_review_notes' }

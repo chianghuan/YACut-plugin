@@ -9,6 +9,7 @@ export class TimelinePlayheadClock {
   private ptsNs = 0;
   private durationMs = 0;
   private playing = false;
+  private speed = 1;
   private scrubbing = false;
   private scrubLockUntil = 0;
   private scrubTargetNs = 0;
@@ -43,6 +44,19 @@ export class TimelinePlayheadClock {
     this.durationMs = Math.max(0, durationMs);
   }
 
+  public setSpeed(speed: number): void {
+    const clamped = Number.isFinite(speed) ? Math.min(4, Math.max(0.25, speed)) : 1;
+    if (Math.abs(clamped - this.speed) < 1e-4) return;
+    if (this.playing && !this.scrubbing) {
+      const now = performance.now();
+      const maxNs = this.durationMs * 1_000_000;
+      const cur = this.anchorPtsNs + (now - this.anchorPerfMs) * 1_000_000 * this.speed;
+      this.anchorPtsNs = maxNs > 0 ? Math.min(maxNs, Math.max(0, cur)) : Math.max(0, cur);
+      this.anchorPerfMs = now;
+    }
+    this.speed = clamped;
+  }
+
   public beginScrub(ptsNs: number): void {
     this.scrubbing = true;
     this.stopRaf();
@@ -75,10 +89,13 @@ export class TimelinePlayheadClock {
 
   public syncFromServer(
     ptsNs: number,
-    opts?: { durationNs?: number; playing?: boolean; source?: 'state' | 'frame' },
+    opts?: { durationNs?: number; playing?: boolean; speed?: number; source?: 'state' | 'frame' },
   ): void {
     if (typeof opts?.durationNs === 'number' && opts.durationNs > 0) {
       this.durationMs = opts.durationNs / 1_000_000;
+    }
+    if (typeof opts?.speed === 'number' && Number.isFinite(opts.speed) && opts.speed > 0) {
+      this.setSpeed(opts.speed);
     }
     const wasPlaying = this.playing;
     if (typeof opts?.playing === 'boolean') {
@@ -110,8 +127,8 @@ export class TimelinePlayheadClock {
     }
 
     if (this.playing) {
-      const predicted = this.anchorPtsNs + (now - this.anchorPerfMs) * 1_000_000;
-      if (Math.abs(clamped - predicted) > 60_000_000) {
+      const predicted = this.anchorPtsNs + (now - this.anchorPerfMs) * 1_000_000 * this.speed;
+      if (Math.abs(clamped - predicted) > 60_000_000 * Math.max(1, this.speed)) {
         this.anchorPtsNs = clamped;
         this.anchorPerfMs = now;
       }
@@ -136,7 +153,7 @@ export class TimelinePlayheadClock {
       }
       const now = performance.now();
       const maxNs = this.durationMs * 1_000_000;
-      const next = this.anchorPtsNs + (now - this.anchorPerfMs) * 1_000_000;
+      const next = this.anchorPtsNs + (now - this.anchorPerfMs) * 1_000_000 * this.speed;
       this.ptsNs = maxNs > 0 ? Math.min(maxNs, Math.max(0, next)) : Math.max(0, next);
       this.emit();
       this.rafId = window.requestAnimationFrame(step);
