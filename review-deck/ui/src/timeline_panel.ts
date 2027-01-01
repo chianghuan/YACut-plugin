@@ -912,7 +912,7 @@ export class TimelinePanelController {
   private minPxPerSec(): number {
     const viewW = Math.max(160, this.getTrackViewportWidth() - TIMELINE_PAD_X * 2);
     const durSec = Math.max(0.5, this.clock.currentDurationMs / 1000);
-    return Math.max(4, viewW / durSec);
+    return Math.max(0.05, viewW / durSec);
   }
 
   private applyFitZoom(): void {
@@ -971,10 +971,18 @@ export class TimelinePanelController {
     const visibleMaxX = scrollLeft + viewW - pad;
 
     let nextScrollLeft: number | null = null;
-    if (x < visibleMinX) {
-      nextScrollLeft = Math.max(0, x - pad);
+    if (this.clock.isPlaying) {
+      // Page-turn follow during playback: when the playhead reaches the right edge (or starts
+      // off-screen), turn the page so the playhead lands near the left (~12% margin). This avoids
+      // subpixel-transform vs integer-scrollLeft sawtooth jitter and 60fps ruler DOM rebuilds.
+      const leadMargin = Math.min(Math.max(pad, viewW * 0.12), 72);
+      if (x > visibleMaxX || x < visibleMinX) {
+        nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, Math.round(x - leadMargin)));
+      }
+    } else if (x < visibleMinX) {
+      nextScrollLeft = Math.max(0, Math.round(x - pad));
     } else if (x > visibleMaxX) {
-      nextScrollLeft = Math.min(maxScrollLeft, x - (viewW - pad));
+      nextScrollLeft = Math.min(maxScrollLeft, Math.round(x - (viewW - pad)));
     }
 
     if (nextScrollLeft !== null && Math.abs(nextScrollLeft - scrollLeft) > 0.5) {
@@ -1000,16 +1008,15 @@ export class TimelinePanelController {
     const labelsW = this.getLabelsWidth();
     const viewW = this.getTrackViewportWidth();
     this.lastScrollWidth = viewW;
-    if (this.fitMode) {
+    const requiredW =
+      Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + TIMELINE_PAD_X * 2;
+    if (this.fitMode && requiredW <= viewW + 2) {
       this.bodyEl.style.overflowX = 'hidden';
       if (this.gridEl) this.gridEl.style.width = '100%';
       this.deps.contentEl.style.width = '100%';
     } else {
       this.bodyEl.style.overflowX = 'auto';
-      const totalW = Math.max(
-        viewW,
-        Math.ceil(msToPx(this.clock.currentDurationMs, this.pxPerSec)) + TIMELINE_PAD_X * 2 + 12,
-      );
+      const totalW = Math.max(viewW, requiredW + 12);
       if (this.gridEl) this.gridEl.style.width = `${labelsW + totalW}px`;
       this.deps.contentEl.style.width = `${totalW}px`;
     }

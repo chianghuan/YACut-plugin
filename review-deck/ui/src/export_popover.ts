@@ -53,6 +53,7 @@ export class ExportPopoverController {
   }
 
   public setLoaded(loaded: boolean): void {
+    if (loaded === this.loaded) return;
     this.loaded = loaded;
     if (!loaded) {
       this.close();

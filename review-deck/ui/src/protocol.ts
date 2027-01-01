@@ -120,6 +120,7 @@ export interface TimelineTrackMatte {
 
 export interface TimelineTrackItem {
   id: string;
+  name?: string;
   kind: 'video' | 'audio' | 'subtitle' | 'effect';
   guide?: boolean;
   matte?: TimelineTrackMatte;

@@ -85,8 +85,11 @@ function bootstrap(): void {
     },
   });
 
+  let autoRewindSent = false;
+
   const wsClient = new PreviewWsClient({
     onState: (state) => {
+      const prevState = lastState?.state ?? null;
       const prevDraftPath = lastState?.draft_path ?? '';
       lastState = state;
       playheadClock.syncFromServer(state.pts_ns, {
@@ -95,10 +98,20 @@ function bootstrap(): void {
         speed: state.speed,
         source: 'state',
       });
+      const atEos =
+        state.loaded &&
+        state.duration_ns > 0 &&
+        state.pts_ns >= Math.max(0, state.duration_ns - 50_000_000);
+      if (state.state === 'playing' || !atEos) {
+        autoRewindSent = false;
+      } else if (prevState === 'playing' && !autoRewindSent && wsClient.isOpen()) {
+        autoRewindSent = true;
+        wsClient.send({ type: 'seek', pts_ns: 0 });
+      }
       controls.applyState(state);
       previewSettings.applyState(state);
       canvasTools.applyState(state);
-      safeAreaOverlay.setLoaded(state.loaded);
+      safeAreaOverlay.applyState(state);
       exportPopover.setLoaded(state.loaded);
       draftViewer.setLoaded(state.loaded, state.draft_path);
       timelinePanel.setLoaded(state.loaded);

@@ -307,6 +307,8 @@ export class PreviewControls {
   }
 
   public applyState(state: PreviewStateMessage): void {
+    const prevLoaded = this.loaded;
+    const prevDraftPath = this.lastDraftPath;
     this.loaded = state.loaded;
     this.playbackState = state.state;
     this.durationNs = Math.max(0, state.duration_ns || 0);
@@ -317,11 +319,9 @@ export class PreviewControls {
       this.speed = Math.min(4, Math.max(0.25, state.speed));
     }
 
-    if (state.loaded && state.draft_path) {
-      this.lastDraftPath = state.draft_path;
-      this.renderDraftBadge();
-    } else {
-      this.lastDraftPath = '';
+    const nextDraftPath = state.loaded && state.draft_path ? state.draft_path : '';
+    this.lastDraftPath = nextDraftPath;
+    if (this.loaded !== prevLoaded || nextDraftPath !== prevDraftPath) {
       this.renderDraftBadge();
     }
 

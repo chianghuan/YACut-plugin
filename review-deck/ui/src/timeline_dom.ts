@@ -99,7 +99,7 @@ function formatQuotedTextLabel(rawLabel: string): string {
 }
 
 const RULER_STEPS_MS = [
-  50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
+  50, 100, 200, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 1800000,
 ];
 export const TIMELINE_PAD_X = 8;
 
@@ -206,8 +206,11 @@ export function renderTrackLabels(labelsEl: HTMLElement, tracks: TimelineTrackIt
     badge.textContent = kindInfo.text;
     const name = document.createElement('span');
     name.className = 'tl-label-id';
-    name.textContent = track.id;
-    name.title = track.guide ? `${track.id} (Guide / Matte source track)` : track.id;
+    const customName = typeof track.name === 'string' ? track.name.trim() : '';
+    const displayName = customName || track.id;
+    name.textContent = displayName;
+    const baseTip = customName ? `${customName} (${track.id})` : track.id;
+    name.title = track.guide ? `${baseTip} — Guide / Matte source track` : baseTip;
     row.append(badge, name);
 
     if (track.matte) {

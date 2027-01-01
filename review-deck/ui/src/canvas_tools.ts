@@ -246,36 +246,38 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
 export class SafeAreaOverlayController {
   private readonly deps: SafeAreaOverlayDeps;
   private loaded = false;
-  private mode: SafeAreaMode = 'off';
+  private enabled = false;
+  private canvasW = 0;
+  private canvasH = 0;
 
   constructor(deps: SafeAreaOverlayDeps) {
     this.deps = deps;
     this.deps.btnEl.addEventListener('click', (ev) => {
       ev.stopPropagation();
       if (!this.loaded) return;
-      this.cycleMode();
+      this.toggle();
     });
     this.renderButton();
     this.renderOverlay();
   }
 
-  public setLoaded(loaded: boolean): void {
-    this.loaded = loaded;
-    this.deps.groupEl.hidden = !loaded;
-    if (!loaded) {
-      this.renderOverlay();
-    }
+  public applyState(state: PreviewStateMessage): void {
+    const nextLoaded = state.loaded;
+    const nextW = state.width || 0;
+    const nextH = state.height || 0;
+    const changed =
+      nextLoaded !== this.loaded || nextW !== this.canvasW || nextH !== this.canvasH;
+    this.loaded = nextLoaded;
+    this.canvasW = nextW;
+    this.canvasH = nextH;
+    this.deps.groupEl.hidden = !this.loaded;
+    if (!changed) return;
     this.renderButton();
+    this.renderOverlay();
   }
 
-  public cycleMode(): void {
-    if (this.mode === 'off') {
-      this.mode = '16:9';
-    } else if (this.mode === '16:9') {
-      this.mode = '9:16';
-    } else {
-      this.mode = 'off';
-    }
+  public toggle(): void {
+    this.enabled = !this.enabled;
     this.renderButton();
     this.renderOverlay();
   }
@@ -289,32 +291,43 @@ export class SafeAreaOverlayController {
     this.renderOverlay();
   }
 
+  private resolveProfile(rect?: VideoRectCss | null): '16:9' | '9:16' {
+    if (this.canvasW > 0 && this.canvasH > 0) {
+      return this.canvasH > this.canvasW ? '9:16' : '16:9';
+    }
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return rect.height > rect.width ? '9:16' : '16:9';
+    }
+    return '16:9';
+  }
+
   private renderButton(): void {
     const copy = getCanvasOverlayToolsCopy(getLocale());
-    if (this.mode === '16:9') {
-      this.deps.btnEl.textContent = copy.safeArea16x9;
-    } else if (this.mode === '9:16') {
-      this.deps.btnEl.textContent = copy.safeArea9x16;
+    if (this.enabled) {
+      const profile = this.resolveProfile();
+      this.deps.btnEl.textContent =
+        profile === '9:16' ? copy.safeArea9x16 : copy.safeArea16x9;
     } else {
       this.deps.btnEl.textContent = copy.safeAreaOff;
     }
     this.deps.btnEl.title = copy.safeAreaTitle;
-    this.deps.btnEl.classList.toggle('is-toggle-on', this.mode !== 'off');
-    this.deps.btnEl.setAttribute('aria-pressed', this.mode !== 'off' ? 'true' : 'false');
+    this.deps.btnEl.classList.toggle('is-toggle-on', this.enabled);
+    this.deps.btnEl.setAttribute('aria-pressed', this.enabled ? 'true' : 'false');
   }
 
   private renderOverlay(): void {
     const svg = this.deps.svgEl;
     svg.replaceChildren();
-    if (!this.loaded || this.mode === 'off') return;
+    if (!this.loaded || !this.enabled) return;
     const rect = this.deps.getVideoRectCss();
     if (!rect || rect.width <= 4 || rect.height <= 4) return;
 
     const copy = getCanvasOverlayToolsCopy(getLocale());
     const { x, y, width: w, height: h } = rect;
+    const profile = this.resolveProfile(rect);
     const g = svgEl('g', {});
 
-    if (this.mode === '16:9') {
+    if (profile === '16:9') {
       // Action Safe 90% (5% inset)
       const ax = x + w * 0.05;
       const ay = y + h * 0.05;
@@ -361,67 +374,31 @@ export class SafeAreaOverlayController {
       g.appendChild(
         svgEl('line', { x1: cx, y1: cy - arm, x2: cx, y2: cy + arm, class: 'safe-area-crosshair' }),
       );
-    } else if (this.mode === '9:16') {
-      // If previewing a wider-than-9:16 canvas (e.g. 16:9 landscape), render a centered 9:16
-      // vertical crop frame with dimmed side wings and place the Reels/TikTok UI guides inside it.
-      const targetAspect = 9 / 16;
-      const isWiderThanVertical = w / h > targetAspect + 0.05;
-      const fx = isWiderThanVertical ? x + (w - h * targetAspect) / 2 : x;
-      const fw = isWiderThanVertical ? h * targetAspect : w;
-      const fy = y;
-      const fh = h;
-
-      if (isWiderThanVertical) {
-        const wingW = Math.max(0, fx - x);
-        if (wingW > 1) {
-          g.appendChild(
-            svgEl('rect', { x, y, width: wingW, height: h, class: 'safe-area-crop-mask' }),
-          );
-          g.appendChild(
-            svgEl('rect', {
-              x: fx + fw,
-              y,
-              width: wingW,
-              height: h,
-              class: 'safe-area-crop-mask',
-            }),
-          );
-        }
-        g.appendChild(
-          svgEl('rect', {
-            x: fx,
-            y: fy,
-            width: fw,
-            height: fh,
-            class: 'safe-area-crop-border',
-          }),
-        );
-      }
-
-      // Reels / TikTok / Shorts safe zones inside the 9:16 frame
-      const topH = fh * 0.13;
-      const bottomH = fh * 0.22;
-      const rightW = fw * 0.16;
-      const rightTop = fy + fh * 0.38;
-      const rightH = fh * 0.4;
+    } else {
+      // Portrait short-form platform UI danger zones (Douyin / Reels / TikTok / Shorts)
+      const topH = h * 0.13;
+      const bottomH = h * 0.22;
+      const rightW = w * 0.16;
+      const rightTop = y + h * 0.38;
+      const rightH = h * 0.4;
 
       // Top danger zone
-      g.appendChild(svgEl('rect', { x: fx, y: fy, width: fw, height: topH, class: 'safe-area-danger' }));
+      g.appendChild(svgEl('rect', { x, y, width: w, height: topH, class: 'safe-area-danger' }));
       g.appendChild(
-        svgEl('text', { x: fx + 6, y: fy + topH - 5, class: 'safe-area-label' }, copy.safeTopUiLabel),
+        svgEl('text', { x: x + 8, y: y + topH - 6, class: 'safe-area-label' }, copy.safeTopUiLabel),
       );
 
       // Bottom caption / nav danger zone
-      const botY = fy + fh - bottomH;
+      const botY = y + h - bottomH;
       g.appendChild(
-        svgEl('rect', { x: fx, y: botY, width: fw, height: bottomH, class: 'safe-area-danger' }),
+        svgEl('rect', { x, y: botY, width: w, height: bottomH, class: 'safe-area-danger' }),
       );
       g.appendChild(
-        svgEl('text', { x: fx + 6, y: botY + 13, class: 'safe-area-label' }, copy.safeCaptionLabel),
+        svgEl('text', { x: x + 8, y: botY + 14, class: 'safe-area-label' }, copy.safeCaptionLabel),
       );
 
       // Right action-button rail
-      const railX = fx + fw - rightW;
+      const railX = x + w - rightW;
       g.appendChild(
         svgEl('rect', {
           x: railX,
@@ -434,16 +411,16 @@ export class SafeAreaOverlayController {
       g.appendChild(
         svgEl(
           'text',
-          { x: railX + 3, y: rightTop + 12, class: 'safe-area-label' },
+          { x: railX + 4, y: rightTop + 12, class: 'safe-area-label' },
           copy.safeActionsLabel,
         ),
       );
 
       // Core safe zone box
-      const safeX = fx + fw * 0.04;
-      const safeY = fy + topH;
-      const safeW = fw - fw * 0.04 - rightW;
-      const safeH = fh - topH - bottomH;
+      const safeX = x + w * 0.04;
+      const safeY = y + topH;
+      const safeW = w - w * 0.04 - rightW;
+      const safeH = h - topH - bottomH;
       if (safeW > 10 && safeH > 10) {
         g.appendChild(
           svgEl('rect', {

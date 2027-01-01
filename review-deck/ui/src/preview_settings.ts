@@ -35,22 +35,41 @@ export class PreviewSettingsController {
   }
 
   public applyState(state: PreviewStateMessage): void {
-    this.loaded = state.loaded;
-    this.canvasW = state.width || 0;
-    this.canvasH = state.height || 0;
-    this.previewW = state.preview_width || this.canvasW;
-    this.previewH = state.preview_height || this.canvasH;
-    if (typeof state.preview_max_edge === 'number') {
-      this.maxEdge = state.preview_max_edge;
-    }
-    if (typeof state.preview_fps === 'number' && state.preview_fps > 0) {
-      this.previewFps = Math.round(state.preview_fps);
-    } else if (state.fps > 0) {
-      this.previewFps = Math.round(state.fps);
-    }
+    const nextLoaded = state.loaded;
+    const nextCanvasW = state.width || 0;
+    const nextCanvasH = state.height || 0;
+    const nextPreviewW = state.preview_width || nextCanvasW;
+    const nextPreviewH = state.preview_height || nextCanvasH;
+    const nextMaxEdge =
+      typeof state.preview_max_edge === 'number' ? state.preview_max_edge : this.maxEdge;
+    const nextPreviewFps =
+      typeof state.preview_fps === 'number' && state.preview_fps > 0
+        ? Math.round(state.preview_fps)
+        : state.fps > 0
+          ? Math.round(state.fps)
+          : this.previewFps;
+
+    const changed =
+      nextLoaded !== this.loaded ||
+      nextCanvasW !== this.canvasW ||
+      nextCanvasH !== this.canvasH ||
+      nextPreviewW !== this.previewW ||
+      nextPreviewH !== this.previewH ||
+      nextMaxEdge !== this.maxEdge ||
+      nextPreviewFps !== this.previewFps;
+
+    this.loaded = nextLoaded;
+    this.canvasW = nextCanvasW;
+    this.canvasH = nextCanvasH;
+    this.previewW = nextPreviewW;
+    this.previewH = nextPreviewH;
+    this.maxEdge = nextMaxEdge;
+    this.previewFps = nextPreviewFps;
+
     if (!this.loaded) {
       this.close();
     }
+    if (!changed) return;
     this.renderButton();
     if (this.open) {
       this.renderPopover();

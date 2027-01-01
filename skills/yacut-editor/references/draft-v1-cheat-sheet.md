@@ -43,7 +43,7 @@ Color enums: `primaries`/`output_primaries`: `"bt709"`, `"rec709"`, `"bt601"`, `
 Composited bottom-to-top in array order (or by `clip.layer`).
 
 ### Track Fields
-- `id` (req, unique), `kind` (req): `"video"` \| `"audio"` \| `"subtitle"`, `clips` (default `[]`), `transitions` (`video` only).
+- `id` (req, unique), `name` (opt string — human-readable display label shown in Review Deck timeline, e.g. `"Main Video"`, `"BGM"`, `"中文双语字幕"`; does not replace `id` for `params.tracks` / `matte` references), `kind` (req): `"video"` \| `"audio"` \| `"subtitle"`, `clips` (default `[]`), `transitions` (`video` only).
 - `matte` (`video` only, acyclic — else `MATTE_DEPENDENCY_CYCLE`): `{ "track": "<id>", "mode"?: "alpha"|"inv_alpha"|"luma"|"inv_luma", "port"?: int|string }` OR `{ "from_effect": "<effect_id>", "port"?: int|string, "mode"?: ... }` (`track` & `from_effect` mutually exclusive; `mode` default `"alpha"`, `port` default `0` or port name e.g. `"mask"`). **Cannot** attach to or reference an `adjustment: true` track/effect, and cannot self-reference.
 - `guide` (`video` only, `bool`, default `false`): hidden matte source (not composited). Mutually exclusive with `adjustment`.
 - `adjustment` (`video` only, `bool`, default `false`): grades all layers below via `effects[]`. Omit `clips[]` for full-timeline `__track_adjustment__`, or add `"type": "adjustment"` clips for `[start, end)` intervals. Mutually exclusive with `guide`.
