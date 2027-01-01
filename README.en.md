@@ -122,6 +122,10 @@ YACut-plugin/
 
 ## YACut Review Deck (Live Preview & Annotation Loop)
 
+<p>
+  <img alt="YACut Review Deck" src="assets/review-deck-screenshot.jpg" width="760">
+</p>
+
 This plugin ships a unified **YACut Review Deck** powered by the local `yacut` engine (`yacut preview` + `yacut preview-server`):
 
 - **Multi-track thumbnail timeline (read-only inspection & click-to-note)**:
