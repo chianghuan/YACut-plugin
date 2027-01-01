@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
-const SKILL_DIR = path.join(REPO_ROOT, 'skills', 'yacut-editor');
+const SKILL_DIR = path.join(REPO_ROOT, 'skills', 'yacut');
 const SKILL_MD = path.join(SKILL_DIR, 'SKILL.md');
 const REFS_DIR = path.join(SKILL_DIR, 'references');
 const CRAFT_LOCAL_DIR = path.join(REFS_DIR, 'craft');

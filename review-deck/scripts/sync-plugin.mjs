@@ -17,7 +17,7 @@ const mcpSrc = fs.existsSync(path.join(distDir, 'mcp-server.cjs'))
   ? path.join(distDir, 'mcp-server.cjs')
   : path.join(repoMcpDir, 'mcp-server.cjs');
 
-const skillDirSrc = path.join(repoRoot, 'skills', 'yacut-editor');
+const skillDirSrc = path.join(repoRoot, 'skills', 'yacut');
 const skillMdSrc = path.join(skillDirSrc, 'SKILL.md');
 const rulesSrc = path.join(repoRoot, 'rules', 'AGENTS.md');
 
@@ -123,13 +123,13 @@ if (craftRefsSrc) {
 }
 removeLegacyStandaloneCraft(path.join(repoRoot, 'skills', 'yacut-craft'), 'repo');
 
-// 2. Sync to local Antigravity plugin (MCP App + unified yacut-editor Skill + Rules) if present.
+// 2. Sync to local Antigravity plugin (MCP App + unified yacut Skill + Rules) if present.
 const home = os.homedir();
-const agyPluginDir = path.join(home, '.gemini', 'config', 'plugins', 'yacut-editor');
+const agyPluginDir = path.join(home, '.gemini', 'config', 'plugins', 'yacut');
 if (fs.existsSync(agyPluginDir)) {
   copyPair(path.join(agyPluginDir, 'mcp'), 'antigravity');
   if (fs.existsSync(skillMdSrc) && fs.existsSync(path.join(agyPluginDir, 'skills'))) {
-    replaceDirClean(skillDirSrc, path.join(agyPluginDir, 'skills', 'yacut-editor'));
+    replaceDirClean(skillDirSrc, path.join(agyPluginDir, 'skills', 'yacut'));
     removeLegacyStandaloneCraft(path.join(agyPluginDir, 'skills', 'yacut-craft'), 'antigravity');
   }
   if (fs.existsSync(rulesSrc) && fs.existsSync(path.join(agyPluginDir, 'rules'))) {
@@ -144,10 +144,10 @@ const wbPluginDir = path.join(
   'plugins',
   'marketplaces',
   'workbuddy-plugins-local',
-  'yacut-editor',
+  'yacut',
 );
 if (fs.existsSync(wbPluginDir)) {
-  syncPureSkill(path.join(wbPluginDir, 'skills', 'yacut-editor'), 'workbuddy-plugin');
+  syncPureSkill(path.join(wbPluginDir, 'skills', 'yacut'), 'workbuddy-plugin');
   removeLegacyStandaloneCraft(path.join(wbPluginDir, 'skills', 'yacut-craft'), 'workbuddy-plugin');
   fs.copyFileSync(
     path.join(repoRoot, '.codebuddy-plugin', 'plugin.json'),
@@ -163,7 +163,7 @@ if (fs.existsSync(wbPluginDir)) {
     fs.rmSync(wbPluginMcpDir, { recursive: true, force: true });
   }
 }
-const wbUserSkillDir = path.join(wbRoot, 'skills', 'yacut-editor');
+const wbUserSkillDir = path.join(wbRoot, 'skills', 'yacut');
 if (fs.existsSync(path.join(wbRoot, 'skills'))) {
   syncPureSkill(wbUserSkillDir, 'workbuddy-user-skill');
   removeLegacyStandaloneCraft(path.join(wbRoot, 'skills', 'yacut-craft'), 'workbuddy-user-skill');
@@ -188,7 +188,7 @@ if (fs.existsSync(wbUserMcpPath)) {
 // 4. Sync pure CLI Skill to local Doubao Office skills folder if present.
 const doubaoSkillsDir = path.join(home, 'Doubao', 'skills');
 if (fs.existsSync(doubaoSkillsDir)) {
-  const doubaoTarget = path.join(doubaoSkillsDir, 'yacut-editor');
+  const doubaoTarget = path.join(doubaoSkillsDir, 'yacut');
   syncPureSkill(doubaoTarget, 'doubao');
   removeLegacyStandaloneCraft(path.join(doubaoSkillsDir, 'yacut-craft'), 'doubao');
 }

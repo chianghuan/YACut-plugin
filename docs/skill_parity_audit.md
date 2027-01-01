@@ -1,6 +1,6 @@
 # YACut Skill Parity Audit & Compression Baseline (2026-12-31)
 
-Comprehensive ground-truth audit of `skills/yacut-editor/` (and upstream `YACut-craft`) against `YACut-cli` (`41f8010`), paired with an OpenFilm Skill CI quality-gate benchmark.
+Comprehensive ground-truth audit of `skills/yacut/` (and upstream `YACut-craft`) against `YACut-cli` (`41f8010`), paired with an OpenFilm Skill CI quality-gate benchmark.
 
 ---
 
@@ -31,7 +31,7 @@ Comprehensive ground-truth audit of `skills/yacut-editor/` (and upstream `YACut-
   - Split `lua-vector-and-shaders.md` into **`references/glsl-shaders.md`** (`8.05 KiB`) and **`references/lua-vector.md`** (`8.50 KiB`, cross-linked for hybrid `CanvasPass` + GLSL post-FX).
   - Refactored `presets-and-effects.md` → **`references/presets.md`** (`4.38 KiB`), indexed in Step 5 and Step 8 of `SKILL.md`.
 - **High-Density Compression (Zero Rule/Threshold Loss)**:
-  - **Total `skills/yacut-editor/` (`26` `.md` files)**: `194.9 KiB` → **`138.63 KiB`** (`-28.9%`)
+  - **Total `skills/yacut/` (`26` `.md` files)**: `194.9 KiB` → **`138.63 KiB`** (`-28.9%`)
   - `SKILL.md`: `13.83 KiB` → **`10.50 KiB`** (`10,747 B`, 108 lines; frontmatter `description` `755` → `384` chars)
   - `references/draft-v1-cheat-sheet.md`: `19.35 KiB` → **`11.92 KiB`** (`-38.4%`)
   - `references/craft/aesthetic-guardrails.md`: `15.83 KiB` → **`8.42 KiB`** (`-46.8%`)

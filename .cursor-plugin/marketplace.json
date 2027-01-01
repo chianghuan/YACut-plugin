@@ -6,7 +6,7 @@
   },
   "plugins": [
     {
-      "name": "yacut-editor",
+      "name": "yacut",
       "source": "./",
       "description": "Agent-native video, audio, subtitle, and GPU shader editing workflows powered by the local YACut CLI.",
       "version": "1.0.1"

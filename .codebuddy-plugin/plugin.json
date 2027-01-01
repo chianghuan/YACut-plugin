@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "yacut-editor",
+  "name": "yacut",
   "version": "1.0.1",
   "description": "AI-native local video, audio, subtitle, and GPU shader editing with YACut Review Deck powered by YACut CLI.",
   "author": {

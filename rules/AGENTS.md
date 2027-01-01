@@ -1,6 +1,6 @@
 # YACut Video Editor — Always-On Agent Guardrails
 
-- When editing, analyzing, transcribing, subtitling, grading, or exporting video/audio with `yacut`, load and follow `skills/yacut-editor/SKILL.md` (including its bundled `references/craft/` editorial guardrails, 6-step Director Funnel, and industry templates).
+- When editing, analyzing, transcribing, subtitling, grading, or exporting video/audio with `yacut`, load and follow `skills/yacut/SKILL.md` (including its bundled `references/craft/` editorial guardrails, 6-step Director Funnel, and industry templates).
 - Always check `yacut doctor --json` before assuming `yacut` is installed; never download or execute remote installers without explicit user consent.
 - Only read media files and write outputs inside user-specified directories; never overwrite original source media files in place.
 - Route by project scale (**Fast-Path** for `<= 3` clips & `<= 3 min` explicit edits; **Full Director SOP** otherwise) and screen media **Text/ASR-first**: run `probe` and `audio analyze` first, reuse existing external subtitles or extract `16 kHz` audio (`audio_asr_16k_wav`) for multimodal LLM word-level `.asr.json` transcription, then sample `inspect-video --contact-sheet` on shortlisted clips before authoring `draft.json`.

@@ -19,7 +19,7 @@
 > [!NOTE]
 > **Active Pre-1.0 Development**: The core pure-CLI Skill, multi-platform manifests, and local YACut Review Deck are live and verified across Antigravity, Tencent WorkBuddy, and Doubao Office, while plugin and skill layouts may still evolve. Prebuilt `yacut` binaries, Homebrew / Scoop distribution, and official marketplace submissions are in progress — for now, build [`YACut-cli`](https://github.com/chianghuan/YACut-cli) from source and place `yacut` on `PATH`.
 
-**YACut Agent Plugin** is the official permissive-licensed (`MIT`) AI Agent Skill & Plugin wrapper for **[YACut.CLI](https://github.com/chianghuan/YACut-cli)**. It pairs a **single shared `agentskills.io` skill core** (`skills/yacut-editor/SKILL.md`) with lightweight platform manifests so one repository serves **Antigravity, Claude Code, Cursor, OpenAI Codex, Gemini CLI, OpenClaw (ClawHub), Tencent WorkBuddy / CodeBuddy, Doubao Office, VS Code GitHub Copilot Agent, Windsurf, ByteDance Trae IDE, Cline, and Roo Code**.
+**YACut Agent Plugin** is the official permissive-licensed (`MIT`) AI Agent Skill & Plugin wrapper for **[YACut.CLI](https://github.com/chianghuan/YACut-cli)**. It pairs a **single shared `agentskills.io` skill core** (`skills/yacut/SKILL.md`) with lightweight platform manifests so one repository serves **Antigravity, Claude Code, Cursor, OpenAI Codex, Gemini CLI, OpenClaw (ClawHub), Tencent WorkBuddy / CodeBuddy, Doubao Office, VS Code GitHub Copilot Agent, Windsurf, ByteDance Trae IDE, Cline, and Roo Code**.
 
 ---
 
@@ -28,8 +28,8 @@
 YACut separates the **engine**, the **Agent tool plugin**, and the **editorial craft knowledge** into three focused repositories:
 
 - **[`YACut-cli`](https://github.com/chianghuan/YACut-cli)** (`AGPL-3.0-or-later OR LicenseRef-YACut-Commercial`) — The native C++20 / GPU video, audio, subtitle, and shader editing engine (`yacut` headless binary). Users install `yacut` independently and keep it on `PATH`.
-- **[`YACut-plugin`](https://github.com/chianghuan/YACut-plugin)** (*this repo*, **MIT License**) — Multi-platform plugin manifests, the unified single-entry `yacut-editor` Skill (`skills/yacut-editor/SKILL.md`, bundling `references/craft/`), the YACut Review Deck web UI & Antigravity MCP App, and the release packager & drift checker (`external-skills.json` + `scripts/package-release.py`). Contains **zero engine source code and zero compiled binaries**.
-- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)** (**MIT License**) — Upstream pure-Markdown source repository for editorial aesthetics, fast/full director storyboarding SOP, and 6 industry templates (talking-head / 9:16 vertical reel / vlog / brand promo / tutorial & screencast / commentary & recap). Automatically synced into `skills/yacut-editor/references/craft/` across both this Git repository and all `dist/` release archives (no standalone installation required or recommended).
+- **[`YACut-plugin`](https://github.com/chianghuan/YACut-plugin)** (*this repo*, **MIT License**) — Multi-platform plugin manifests, the unified single-entry `yacut` Skill (`skills/yacut/SKILL.md`, bundling `references/craft/`), the YACut Review Deck web UI & Antigravity MCP App, and the release packager & drift checker (`external-skills.json` + `scripts/package-release.py`). Contains **zero engine source code and zero compiled binaries**.
+- **[`YACut-craft`](https://github.com/chianghuan/YACut-craft)** (**MIT License**) — Upstream pure-Markdown source repository for editorial aesthetics, fast/full director storyboarding SOP, and 6 industry templates (talking-head / 9:16 vertical reel / vlog / brand promo / tutorial & screencast / commentary & recap). Automatically synced into `skills/yacut/references/craft/` across both this Git repository and all `dist/` release archives (no standalone installation required or recommended).
 - **Security & Privacy Boundary**: This plugin contains no remote auto-install hooks (`curl | sh`), no bundled executables, and no telemetry; agents only invoke the local `yacut` binary on user-specified media and output paths.
 
 ---
@@ -41,19 +41,19 @@ YACut separates the **engine**, the **Agent tool plugin**, and the **editorial c
 | Platform | One-Line Install / Upload Instructions |
 | :--- | :--- |
 | **Universal (`npx skills`)** *(Claude Code, Cursor, Codex, Copilot, Windsurf, Trae, Cline, Roo Code)* | `npx skills add chianghuan/YACut-plugin` |
-| **Claude Code** *(CLI Plugin)* | `/plugin marketplace add chianghuan/YACut-plugin` then `/plugin install yacut-editor@yacut-plugins` |
-| **Cursor** *(Plugin / Skill)* | Add `https://github.com/chianghuan/YACut-plugin` in **Settings → Customize → Add Marketplace** *(or unzip `dist/yacut-editor-common.zip` to `~/.cursor/skills/yacut-editor/`)* |
-| **OpenAI Codex** *(CLI / Team Marketplace)* | `codex plugin marketplace add https://github.com/chianghuan/YACut-plugin` *(or unzip `dist/yacut-editor-common.zip` to `~/.codex/skills/yacut-editor/` or `~/.agents/skills/yacut-editor/`)* |
+| **Claude Code** *(CLI Plugin)* | `/plugin marketplace add chianghuan/YACut-plugin` then `/plugin install yacut@yacut-plugins` |
+| **Cursor** *(Plugin / Skill)* | Add `https://github.com/chianghuan/YACut-plugin` in **Settings → Customize → Add Marketplace** *(or unzip `dist/yacut-common.zip` to `~/.cursor/skills/yacut/`)* |
+| **OpenAI Codex** *(CLI / Team Marketplace)* | `codex plugin marketplace add https://github.com/chianghuan/YACut-plugin` *(or unzip `dist/yacut-common.zip` to `~/.codex/skills/yacut/` or `~/.agents/skills/yacut/`)* |
 | **Gemini CLI** | `gemini extensions install https://github.com/chianghuan/YACut-plugin` |
-| **OpenClaw / ClawHub** | `openclaw skills install yacut-editor` *(or `clawhub install yacut-editor` once published; locally unzip `dist/yacut-editor-common.zip` into your workspace skills directory)* |
-| **Tencent WorkBuddy** | UI: **Skills → Upload Skill** → upload `dist/yacut-editor-common.zip` *(or unpack into `~/.workbuddy/skills/yacut-editor/`)* |
-| **Doubao Office (豆包办公)** | UI: **Add Plugin (添加插件)** → upload `dist/yacut-editor-doubao.zip` *(pure CLI plugin ZIP with `plugin.json` + `skills/yacut-editor/` bundling `references/craft/`, zero MCP)* |
-| **VS Code GitHub Copilot Agent** | Unzip `dist/yacut-editor-common.zip` to `~/.copilot/skills/yacut-editor/` *(or `.github/skills/yacut-editor/` / `~/.agents/skills/yacut-editor/`)* |
-| **Windsurf** | Unzip `dist/yacut-editor-common.zip` to `~/.windsurf/skills/yacut-editor/` *(or `~/.agents/skills/yacut-editor/`)* |
-| **ByteDance Trae IDE** | Unzip `dist/yacut-editor-common.zip` to `~/.trae/skills/yacut-editor/` *(or `~/.agents/skills/yacut-editor/`)* |
-| **Cline** | Unzip `dist/yacut-editor-common.zip` to `~/.cline/skills/yacut-editor/` *(Windows: `%USERPROFILE%\.cline\skills\yacut-editor\`)* |
-| **Roo Code** | Unzip `dist/yacut-editor-common.zip` to `~/.roo/skills/yacut-editor/` *(or `~/.agents/skills/yacut-editor/`)* |
-| **Antigravity** *(Native `aux_pane` MCP App)* | Unzip `dist/yacut-editor-antigravity.zip` into `~/.gemini/config/plugins/yacut-editor/` |
+| **OpenClaw / ClawHub** | `openclaw skills install yacut` *(or `clawhub install yacut` once published; locally unzip `dist/yacut-common.zip` into your workspace skills directory)* |
+| **Tencent WorkBuddy** | UI: **Skills → Upload Skill** → upload `dist/yacut-common.zip` *(or unpack into `~/.workbuddy/skills/yacut/`)* |
+| **Doubao Office (豆包办公)** | UI: **Add Plugin (添加插件)** → upload `dist/yacut-doubao.zip` *(pure CLI plugin ZIP with `plugin.json` + `skills/yacut/` bundling `references/craft/`, zero MCP)* |
+| **VS Code GitHub Copilot Agent** | Unzip `dist/yacut-common.zip` to `~/.copilot/skills/yacut/` *(or `.github/skills/yacut/` / `~/.agents/skills/yacut/`)* |
+| **Windsurf** | Unzip `dist/yacut-common.zip` to `~/.windsurf/skills/yacut/` *(or `~/.agents/skills/yacut/`)* |
+| **ByteDance Trae IDE** | Unzip `dist/yacut-common.zip` to `~/.trae/skills/yacut/` *(or `~/.agents/skills/yacut/`)* |
+| **Cline** | Unzip `dist/yacut-common.zip` to `~/.cline/skills/yacut/` *(Windows: `%USERPROFILE%\.cline\skills\yacut\`)* |
+| **Roo Code** | Unzip `dist/yacut-common.zip` to `~/.roo/skills/yacut/` *(or `~/.agents/skills/yacut/`)* |
+| **Antigravity** *(Native `aux_pane` MCP App)* | Unzip `dist/yacut-antigravity.zip` into `~/.gemini/config/plugins/yacut/` |
 
 ---
 
@@ -84,7 +84,7 @@ YACut-plugin/
 │   └── wordmark-dark.svg                    # Dark-mode wordmark
 ├── rules/
 │   ├── AGENTS.md                            # Always-on guardrails (Antigravity / Gemini CLI / general)
-│   └── yacut-editor.mdc                     # Cursor `.mdc` rule with YAML frontmatter
+│   └── yacut.mdc                     # Cursor `.mdc` rule with YAML frontmatter
 ├── mcp/                                     # Prebuilt Antigravity MCP App runtime bundles
 │   ├── mcp-server.cjs                       # Self-contained stdio MCP server (Antigravity only)
 │   └── preview.html                         # Single-file YACut Review Deck Web UI (Vite singlefile)
@@ -93,7 +93,7 @@ YACut-plugin/
 │   ├── mcp/                                 # server.ts + daemon_manager.ts + ws_rpc.ts (spawns `yacut preview-server`)
 │   └── scripts/sync-plugin.mjs              # One-command sync to repo + local AGY / WorkBuddy / Doubao
 ├── skills/
-│   └── yacut-editor/
+│   └── yacut/
 │       ├── SKILL.md                         # Unified single-entry Agent Skill (8-step workflow + craft routing + Review Deck loop)
 │       ├── assets/preview.html              # Single-file Review Deck Web UI for pure-CLI `yacut preview`
 │       └── references/
@@ -156,22 +156,22 @@ npm run release
 This runs:
 
 1. `npm run build` — TypeScript check + Vite single-file `preview.html` + esbuild single-file `mcp-server.cjs`;
-2. `npm run sync-plugin` — syncs `mcp/` and `skills/yacut-editor/` (including `references/craft/` synced from `../YACut-craft` or `YACUT_CRAFT_DIR`) to the repo root and local Antigravity (`~/.gemini/config/plugins/yacut-editor`), WorkBuddy (`~/.workbuddy/...`), and Doubao Office (`~/Doubao/skills/...`);
-3. `npm run package` (`python ../scripts/package-release.py`) — verifies byte-for-byte sync between `skills/yacut-editor/references/craft/` and upstream `YACut-craft` (`external-skills.json`) plus template link coverage in `SKILL.md`, validates all 10 JSON manifests (asserting no root `mcp.json` and zero `mcpServers` in non-Antigravity manifests) and YAML frontmatter, and emits 3 clean, `__MACOSX`-free ZIP bundles under `dist/`:
-   - `dist/yacut-editor-common.zip` — **Universal pure-CLI Skill ZIP** (`SKILL.md` at archive root with `references/craft/` bundled, zero MCP / zero Node.js) for WorkBuddy, Claude Code, Cursor, Codex, OpenClaw, Trae IDE, Windsurf, VS Code Copilot Agent, Cline, and Roo Code;
-   - `dist/yacut-editor-doubao.zip` — **Doubao Office plugin ZIP** (`plugin.json` + `skills/yacut-editor/`, zero MCP / zero Node.js);
-   - `dist/yacut-editor-antigravity.zip` — **Antigravity full MCP App plugin ZIP** (`mcp/mcp-server.cjs` + `mcp_config.json` native right `aux_pane` Review Deck + `skills/yacut-editor/`).
+2. `npm run sync-plugin` — syncs `mcp/` and `skills/yacut/` (including `references/craft/` synced from `../YACut-craft` or `YACUT_CRAFT_DIR`) to the repo root and local Antigravity (`~/.gemini/config/plugins/yacut`), WorkBuddy (`~/.workbuddy/...`), and Doubao Office (`~/Doubao/skills/...`);
+3. `npm run package` (`python ../scripts/package-release.py`) — verifies byte-for-byte sync between `skills/yacut/references/craft/` and upstream `YACut-craft` (`external-skills.json`) plus template link coverage in `SKILL.md`, validates all 10 JSON manifests (asserting no root `mcp.json` and zero `mcpServers` in non-Antigravity manifests) and YAML frontmatter, and emits 3 clean, `__MACOSX`-free ZIP bundles under `dist/`:
+   - `dist/yacut-common.zip` — **Universal pure-CLI Skill ZIP** (`SKILL.md` at archive root with `references/craft/` bundled, zero MCP / zero Node.js) for WorkBuddy, Claude Code, Cursor, Codex, OpenClaw, Trae IDE, Windsurf, VS Code Copilot Agent, Cline, and Roo Code;
+   - `dist/yacut-doubao.zip` — **Doubao Office plugin ZIP** (`plugin.json` + `skills/yacut/`, zero MCP / zero Node.js);
+   - `dist/yacut-antigravity.zip` — **Antigravity full MCP App plugin ZIP** (`mcp/mcp-server.cjs` + `mcp_config.json` native right `aux_pane` Review Deck + `skills/yacut/`).
 
 ---
 
 ## Content & Implementation Checklist (TODO)
 
-### 1. Core Skill & References (`skills/yacut-editor/`)
+### 1. Core Skill & References (`skills/yacut/`)
 - [x] **`SKILL.md` & `references/craft/`**: Unified 8-step single-entry editing workflow with bundled `YACut-craft` (3-zone framed vertical layout, `scale <= 1.8x` ceiling, fast/full 6-step Director Funnel, 6 industry templates, subject-readability veto gates, and complete CLI Review Deck manual).
 - [x] **`references/draft-v1-cheat-sheet.md`**: Draft v1 schema cheat sheet (asset types, relative POSIX paths, 3 coordinate systems, L1/L2/L3 boundaries, rich-text `spans`/local `.yafx`, and `validate` error fixes).
 - [x] **`references/presets.md`, `glsl-shaders.md` & `lua-vector.md`**: 5 Workflow Presets, 17 Export Presets, Preflight compatibility matrix, and plaintext `package.json` GLSL 450 / Lua 5.4 vector & multi-pass authoring specs.
 - [x] **`references/recipes.md`, `references/recipes/` & `references/long-form-scale.md`**: Modular lazy-loaded Edit Script + Draft v1 recipes (talking-head silence trim, 9:16 vertical titles + local neon + SRT, beat-synced montage, Log IDT grading, alpha export) plus the long-form scaling playbook (`<= 5 min` chunked ASR, subagent isolation, and deterministic Python assembly for `> 25` clips).
-- [x] **`rules/AGENTS.md` & `rules/yacut-editor.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
+- [x] **`rules/AGENTS.md` & `rules/yacut.mdc`**: Concise always-on safety and workflow guardrails (including Cursor `.mdc` rule).
 - [x] **Plaintext GLSL Shader & Lua Vector Authoring (`YACut-cli` P0-2)**: Integrated bare-directory `package.json` GLSL/Lua authoring and `yacut effect check` guidance (see `references/glsl-shaders.md` & `references/lua-vector.md`).
 - [x] **`scripts/check-skills.mjs` (`npm run check:skills`) Skill Quality Gate**: Automated frontmatter safety, `SKILL.md` size budget (`10.50 KiB`), `25/25` reference link bijection, cross-file DRY checks, and byte-for-byte `YACut-craft` sync parity (`0 error, 0 warning`; see [`docs/skill_parity_audit.md`](docs/skill_parity_audit.md)).
 - [ ] **Multimodal Context & Contact-Sheet Slimming (coordinated with `YACut-cli`)**: Optimize contact-sheet cell resolution/JPEG token budget, standardize one-read timecode notes reuse with affected-timestamp-only re-inspection, and isolate heavy media triage/ASR/verification in subagents (TODO).
@@ -188,16 +188,16 @@ This runs:
 
 | Platform | Manifest / Entry | Packaging & Compliance Status | Publishing Status |
 | :--- | :--- | :--- | :---: |
-| **Agent Skills Standard** (`agentskills.io`) | `skills/yacut-editor/SKILL.md` + `dist/yacut-editor-common.zip` | ✅ Pure CLI Skill (zero MCP, MIT, `npx skills add` ready) | Ready |
+| **Agent Skills Standard** (`agentskills.io`) | `skills/yacut/SKILL.md` + `dist/yacut-common.zip` | ✅ Pure CLI Skill (zero MCP, MIT, `npx skills add` ready) | Ready |
 | **Antigravity Plugin** | `plugin.json` + `mcp_config.json` + `mcp/` + `skills/` + `rules/AGENTS.md` | ✅ Verified end-to-end (right `aux_pane` Review Deck + direct Apply Now) | Local ready; Marketplace pending |
 | **Gemini CLI Extensions Gallery** | `gemini-extension.json` + GitHub topic `gemini-cli-extension` | ✅ Manifest ready (v1.0.1, MIT, zero MCP); topic tag pending | 🚧 TODO |
-| **OpenClaw / ClawHub** | `skills/yacut-editor/` (`clawhub skill publish`) | ✅ Pure CLI Skill ready (MIT); security scan pending | 🚧 TODO |
+| **OpenClaw / ClawHub** | `skills/yacut/` (`clawhub skill publish`) | ✅ Pure CLI Skill ready (MIT); security scan pending | 🚧 TODO |
 | **Claude Code Official Directory** | `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` | ✅ Manifests ready (v1.0.1, MIT, zero MCP); portal submission (`claude.ai/directory/manage`) pending | 🚧 TODO |
-| **Cursor Marketplace** | `.cursor-plugin/plugin.json` + `.cursor-plugin/marketplace.json` + `rules/yacut-editor.mdc` | ✅ Manifests & `.mdc` rule ready (v1.0.1, **MIT**, zero MCP); manual review pending | 🚧 TODO |
+| **Cursor Marketplace** | `.cursor-plugin/plugin.json` + `.cursor-plugin/marketplace.json` + `rules/yacut.mdc` | ✅ Manifests & `.mdc` rule ready (v1.0.1, **MIT**, zero MCP); manual review pending | 🚧 TODO |
 | **OpenAI Codex Plugin Directory** | `plugin.json` + `.codex-plugin/plugin.json` + `.agents/plugins/marketplace.json` | ✅ Manifests ready (v1.0.1, MIT, zero MCP); org/identity verification pending | 🚧 TODO |
-| **Tencent WorkBuddy / CodeBuddy** | `dist/yacut-editor-common.zip` / `.codebuddy-plugin/plugin.json` + `skills/` | ✅ Pure CLI Skill (zero MCP / zero Node.js); `yacut preview open` + `present_files` right-pane Review Deck | Local ready; `open.workbuddy.cn` pending |
-| **Doubao Office (豆包办公)** | `dist/yacut-editor-doubao.zip` | ✅ Pure CLI Plugin ZIP (`plugin.json` + `skills/yacut-editor/` bundling `references/craft/`, zero MCP) | Local ready |
-| **VS Code Copilot / Windsurf / Trae / Cline / Roo Code** | `dist/yacut-editor-common.zip` / `npx skills add chianghuan/YACut-plugin` | ✅ Pure CLI Skill (`agentskills.io` `SKILL.md` native discovery, zero MCP) | Ready |
+| **Tencent WorkBuddy / CodeBuddy** | `dist/yacut-common.zip` / `.codebuddy-plugin/plugin.json` + `skills/` | ✅ Pure CLI Skill (zero MCP / zero Node.js); `yacut preview open` + `present_files` right-pane Review Deck | Local ready; `open.workbuddy.cn` pending |
+| **Doubao Office (豆包办公)** | `dist/yacut-doubao.zip` | ✅ Pure CLI Plugin ZIP (`plugin.json` + `skills/yacut/` bundling `references/craft/`, zero MCP) | Local ready |
+| **VS Code Copilot / Windsurf / Trae / Cline / Roo Code** | `dist/yacut-common.zip` / `npx skills add chianghuan/YACut-plugin` | ✅ Pure CLI Skill (`agentskills.io` `SKILL.md` native discovery, zero MCP) | Ready |
 | **Pure-Cloud Agent Platforms** *(Doubao App Cloud / Coze Store / Dify)* | — | **Explicitly Out of Scope** — YACut is strictly **local-first** (invokes local `yacut` CLI directly on user media); no hosted cloud rendering backend or remote MCP server is planned | ⛔ Not Planned |
 
 ---

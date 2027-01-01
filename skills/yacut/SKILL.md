@@ -1,5 +1,5 @@
 ---
-name: yacut-editor
+name: yacut
 description: "Deterministic local NLE video/audio editor powered by the `yacut` CLI: cut, trim, speed-change, grade HDR/Log/ACEScg footage, CLAHE dehaze / local contrast, Chroma Key and shot-match LUTs, author word-level subtitles, Track Mattes, Lua 5.4 + Skia vector graphics, and plaintext GLSL shaders, analyze scenes and LUFS/BPM mix balance, preview in Review Deck, and export via Draft v1 JSON with built-in editorial craft guardrails and genre templates."
 license: MIT
 compatibility: Requires the local `yacut` CLI binary on PATH (installed separately from https://github.com/chianghuan/YACut-cli). Works offline on macOS, Linux, and Windows with terminal execution access.
