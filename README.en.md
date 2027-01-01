@@ -1,8 +1,8 @@
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.svg">
-    <img alt="YACut Plugin" src="./assets/wordmark-light.svg" height="54">
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.png">
+    <img alt="YACut Plugin" src="./assets/wordmark-light.png" height="54">
   </picture>
 </p>
 
