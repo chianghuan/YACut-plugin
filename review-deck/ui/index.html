@@ -67,8 +67,19 @@
         </button>
       </div>
 
+      <div id="reload-error-banner" class="reload-error-banner" role="alert" hidden>
+        <span id="reload-error-badge" class="reload-error-badge">Watch Reload Error</span>
+        <span id="reload-error-text" class="reload-error-text"></span>
+        <button id="reload-error-dismiss" class="icon-btn reload-error-dismiss" type="button" aria-label="Dismiss reload error" title="Dismiss">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
       <main class="stage" id="stage">
         <canvas id="preview-canvas" class="preview-canvas"></canvas>
+        <svg id="safe-area-svg" class="safe-area-svg" aria-hidden="true"></svg>
         <svg id="hover-bounds-svg" class="hover-bounds-svg" aria-hidden="true"></svg>
         <div id="sticky-layer" class="sticky-layer">
           <svg id="sticky-svg" class="sticky-svg" aria-hidden="true"></svg>
@@ -168,6 +179,9 @@
               <span class="canvas-tool-sep" aria-hidden="true"></span>
               <button id="canvas-cover-btn" class="canvas-tool-btn" type="button" data-tool="cover">封面</button>
               <div id="canvas-tools-popover" class="topbar-popover bottom-popover canvas-tools-popover" hidden></div>
+            </div>
+            <div id="canvas-view-tools" class="canvas-tools-group" hidden>
+              <button id="safe-area-btn" class="canvas-tool-btn" type="button" aria-pressed="false" title="Safe Area">Safe Area</button>
             </div>
           </div>
 

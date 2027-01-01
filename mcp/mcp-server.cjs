@@ -21526,7 +21526,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     {
       name: "get_review_notes",
       title: "Get Review Deck Notes",
-      description: "Read all pending review annotations (pin, rectangle, or smoothed closed lasso with exact timecode, normalized coordinates, and user edit notes) recorded in the active YACut Review Deck.",
+      description: "Read all pending review annotations (pin, rectangle, smoothed closed lasso, or timeline target with exact timecode, normalized coordinates, picked clip_id/track_id, annotated PNG snapshot path, and user edit notes) recorded in the active YACut Review Deck.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -21687,14 +21687,25 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const tc = typeof n.timecode === "string" ? n.timecode : "00:00:00.000";
         const shape = typeof n.shape === "string" ? n.shape : "pin";
         const text = typeof n.text === "string" ? n.text : "";
+        const clipId = typeof n.clip_id === "string" && n.clip_id.trim() ? n.clip_id.trim() : "";
+        const trackId = typeof n.track_id === "string" && n.track_id.trim() ? n.track_id.trim() : "";
+        const annotatedImagePath = typeof n.annotated_image_path === "string" && n.annotated_image_path.trim() ? n.annotated_image_path.trim() : "";
+        const clipSegment = clipId ? ` | clip=${trackId ? `${trackId}/${clipId}` : clipId}` : "";
+        const snapshotSegment = annotatedImagePath ? ` | annotated_image_path=${annotatedImagePath}` : "";
         const rect = n.rect;
-        if (shape === "rect" && rect && typeof rect.x1 === "number") {
+        const target = n.target;
+        if (shape === "timeline" && target) {
+          const scope = target.clipId ? `${target.trackId ?? ""}/${target.clipId}` : target.trackId ?? "";
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | timeline ${target.kind ?? "clip"} "${target.label ?? ""}" (${scope})${clipSegment}${snapshotSegment}] ${text}`
+          );
+        } else if (shape === "rect" && rect && typeof rect.x1 === "number") {
           const x1 = Math.round(rect.x1 * 100);
           const y1 = Math.round((rect.y1 ?? 0) * 100);
           const x2 = Math.round((rect.x2 ?? 0) * 100);
           const y2 = Math.round((rect.y2 ?? 0) * 100);
           summaryLines.push(
-            `${idx + 1}. [@${tc} | \u6846\u9009\u533A\u57DF x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)] ${text}`
+            `${idx + 1}. [@${tc} | \u6846\u9009\u533A\u57DF x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)${clipSegment}${snapshotSegment}] ${text}`
           );
         } else if (shape === "lasso" && rect && typeof rect.x1 === "number") {
           const x1 = Math.round(rect.x1 * 100);
@@ -21703,12 +21714,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           const y2 = Math.round((rect.y2 ?? 0) * 100);
           const contour = Array.isArray(n.contour) ? n.contour.slice(0, 16).map((p) => `(${Math.round((p.x ?? 0) * 100)}%,${Math.round((p.y ?? 0) * 100)}%)`).join(" ") : "";
           summaryLines.push(
-            `${idx + 1}. [@${tc} | \u5708\u9009\u95ED\u5408\u533A\u57DF \u5916\u63A5\u6846 x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)${contour ? `; \u8F6E\u5ED3: ${contour}` : ""}] ${text}`
+            `${idx + 1}. [@${tc} | \u5708\u9009\u95ED\u5408\u533A\u57DF \u5916\u63A5\u6846 x=${x1}%..${x2}%, y=${y1}%..${y2}% (\u4E2D\u5FC3 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, \u5C3A\u5BF8 ${x2 - x1}%\xD7${y2 - y1}%)${contour ? `; \u8F6E\u5ED3: ${contour}` : ""}${clipSegment}${snapshotSegment}] ${text}`
           );
         } else {
           const px = Math.round((typeof n.normX === "number" ? n.normX : 0.5) * 100);
           const py = Math.round((typeof n.normY === "number" ? n.normY : 0.5) * 100);
-          summaryLines.push(`${idx + 1}. [@${tc} | \u70B9\u9009\u4F4D\u7F6E (${px}%, ${py}%)] ${text}`);
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | \u70B9\u9009\u4F4D\u7F6E (${px}%, ${py}%)${clipSegment}${snapshotSegment}] ${text}`
+          );
         }
       });
     }

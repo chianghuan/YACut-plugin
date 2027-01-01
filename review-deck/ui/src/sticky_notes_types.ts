@@ -1,5 +1,6 @@
 import type { VideoRectCss } from './canvas_renderer';
 import { msg } from './i18n';
+import type { HitTestResultMessage } from './protocol';
 
 export { formatTimecode } from './controls';
 
@@ -43,8 +44,16 @@ export interface ReviewStickyNote {
   contour?: NormPoint[];
   /** Present for 'timeline' notes dropped directly on a clip, effect chip, or transition. */
   target?: TimelineNoteTarget;
+  /** Hit-tested clip id from canvas object picking. */
+  clip_id?: string;
+  /** Hit-tested track id from canvas object picking. */
+  track_id?: string;
+  /** Local filesystem path to the visual annotation PNG snapshot for VLM agents. */
+  annotated_image_path?: string;
   text: string;
 }
+
+export type ReviewNote = ReviewStickyNote;
 
 export interface StickyNotesDeps {
   stageEl: HTMLElement;
@@ -72,6 +81,10 @@ export interface StickyNotesDeps {
   getTimelineNoteAnchorClientX?: (note: ReviewStickyNote) => number | null;
   onDismissExternalPopovers?: () => boolean;
   onPopoverClose?: () => void;
+  getPreviewCanvas?: () => HTMLCanvasElement | null;
+  onRequestHitTest?: (req: { req_id: number; pts_ns: number; x: number; y: number }) => boolean;
+  onSaveAnnotationSnapshot?: (req: { note_id: string; png_base64: string }) => boolean;
+  onHitTestHighlight?: (msg: HitTestResultMessage | null) => void;
   onApplyNotes: (
     notes: ReviewStickyNote[],
     draftPath: string,
@@ -89,6 +102,8 @@ export interface DraftPopoverState {
   rect?: NormRect;
   contour?: NormPoint[];
   target?: TimelineNoteTarget;
+  clip_id?: string;
+  track_id?: string;
   /** Optional viewport X anchor for timeline notes so the popover opens above the target module/pin. */
   anchorClientX?: number;
   initialText: string;
@@ -153,6 +168,14 @@ export function parseServerNotes(rawNotes: unknown[], allocId: () => string): Re
       rect: obj.rect,
       contour: Array.isArray(obj.contour) ? obj.contour : undefined,
       target: obj.target,
+      clip_id:
+        typeof obj.clip_id === 'string' && obj.clip_id.trim() ? obj.clip_id.trim() : undefined,
+      track_id:
+        typeof obj.track_id === 'string' && obj.track_id.trim() ? obj.track_id.trim() : undefined,
+      annotated_image_path:
+        typeof obj.annotated_image_path === 'string' && obj.annotated_image_path.trim()
+          ? obj.annotated_image_path.trim()
+          : undefined,
       text: obj.text,
     });
   }

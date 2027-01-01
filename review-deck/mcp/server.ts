@@ -146,7 +146,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       name: 'get_review_notes',
       title: 'Get Review Deck Notes',
       description:
-        'Read all pending review annotations (pin, rectangle, or smoothed closed lasso with exact timecode, normalized coordinates, and user edit notes) recorded in the active YACut Review Deck.',
+        'Read all pending review annotations (pin, rectangle, smoothed closed lasso, or timeline target with exact timecode, normalized coordinates, picked clip_id/track_id, annotated PNG snapshot path, and user edit notes) recorded in the active YACut Review Deck.',
       inputSchema: {
         type: 'object',
         properties: {},
@@ -338,14 +338,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const tc = typeof n.timecode === 'string' ? n.timecode : '00:00:00.000';
         const shape = typeof n.shape === 'string' ? n.shape : 'pin';
         const text = typeof n.text === 'string' ? n.text : '';
+        const clipId = typeof n.clip_id === 'string' && n.clip_id.trim() ? n.clip_id.trim() : '';
+        const trackId =
+          typeof n.track_id === 'string' && n.track_id.trim() ? n.track_id.trim() : '';
+        const annotatedImagePath =
+          typeof n.annotated_image_path === 'string' && n.annotated_image_path.trim()
+            ? n.annotated_image_path.trim()
+            : '';
+        const clipSegment = clipId ? ` | clip=${trackId ? `${trackId}/${clipId}` : clipId}` : '';
+        const snapshotSegment = annotatedImagePath
+          ? ` | annotated_image_path=${annotatedImagePath}`
+          : '';
         const rect = n.rect as { x1?: number; y1?: number; x2?: number; y2?: number } | undefined;
-        if (shape === 'rect' && rect && typeof rect.x1 === 'number') {
+        const target = n.target as
+          | { kind?: string; trackId?: string; clipId?: string; label?: string }
+          | undefined;
+        if (shape === 'timeline' && target) {
+          const scope = target.clipId
+            ? `${target.trackId ?? ''}/${target.clipId}`
+            : (target.trackId ?? '');
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | timeline ${target.kind ?? 'clip'} "${target.label ?? ''}" (${scope})${clipSegment}${snapshotSegment}] ${text}`,
+          );
+        } else if (shape === 'rect' && rect && typeof rect.x1 === 'number') {
           const x1 = Math.round(rect.x1 * 100);
           const y1 = Math.round((rect.y1 ?? 0) * 100);
           const x2 = Math.round((rect.x2 ?? 0) * 100);
           const y2 = Math.round((rect.y2 ?? 0) * 100);
           summaryLines.push(
-            `${idx + 1}. [@${tc} | 框选区域 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)] ${text}`,
+            `${idx + 1}. [@${tc} | 框选区域 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)${clipSegment}${snapshotSegment}] ${text}`,
           );
         } else if (shape === 'lasso' && rect && typeof rect.x1 === 'number') {
           const x1 = Math.round(rect.x1 * 100);
@@ -359,12 +380,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 .join(' ')
             : '';
           summaryLines.push(
-            `${idx + 1}. [@${tc} | 圈选闭合区域 外接框 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)${contour ? `; 轮廓: ${contour}` : ''}] ${text}`,
+            `${idx + 1}. [@${tc} | 圈选闭合区域 外接框 x=${x1}%..${x2}%, y=${y1}%..${y2}% (中心 ${Math.round((x1 + x2) / 2)}%, ${Math.round((y1 + y2) / 2)}%, 尺寸 ${x2 - x1}%×${y2 - y1}%)${contour ? `; 轮廓: ${contour}` : ''}${clipSegment}${snapshotSegment}] ${text}`,
           );
         } else {
           const px = Math.round((typeof n.normX === 'number' ? n.normX : 0.5) * 100);
           const py = Math.round((typeof n.normY === 'number' ? n.normY : 0.5) * 100);
-          summaryLines.push(`${idx + 1}. [@${tc} | 点选位置 (${px}%, ${py}%)] ${text}`);
+          summaryLines.push(
+            `${idx + 1}. [@${tc} | 点选位置 (${px}%, ${py}%)${clipSegment}${snapshotSegment}] ${text}`,
+          );
         }
       });
     }

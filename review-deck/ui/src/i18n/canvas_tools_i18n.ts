@@ -457,3 +457,139 @@ const CANVAS_TOOLS_I18N: Record<Locale, CanvasToolsCopy> = {
 export function getCanvasToolsCopy(locale: Locale): CanvasToolsCopy {
   return CANVAS_TOOLS_I18N[locale] ?? CANVAS_TOOLS_I18N.en;
 }
+
+export interface CanvasOverlayToolsCopy {
+  safeAreaOff: string;
+  safeArea16x9: string;
+  safeArea9x16: string;
+  safeAreaTitle: string;
+  safeActionLabel: string;
+  safeTitleLabel: string;
+  safeTopUiLabel: string;
+  safeCaptionLabel: string;
+  safeActionsLabel: string;
+  safeZoneLabel: string;
+  abLabel: string;
+  abTitle: string;
+  abBefore: string;
+  abAfter: string;
+  abRecaptureTitle: string;
+  abCapturedToast: string;
+  abNoFrameToast: string;
+  reloadErrorBadge: string;
+  reloadErrorDismiss: string;
+}
+
+const EN_OVERLAY_TOOLS_COPY: CanvasOverlayToolsCopy = {
+  safeAreaOff: 'Safe Area',
+  safeArea16x9: 'Safe 16:9',
+  safeArea9x16: 'Safe 9:16',
+  safeAreaTitle: 'Cycle Safe Area guides (Off / 16:9 Title Safe / 9:16 Reels-TikTok Safe)',
+  safeActionLabel: 'ACTION SAFE 90%',
+  safeTitleLabel: 'TITLE SAFE 80%',
+  safeTopUiLabel: 'TOP UI',
+  safeCaptionLabel: 'CAPTION / NAV',
+  safeActionsLabel: 'ACTIONS',
+  safeZoneLabel: 'SAFE ZONE',
+  abLabel: 'A/B',
+  abTitle: 'Before / After A/B split comparison',
+  abBefore: 'BEFORE',
+  abAfter: 'AFTER',
+  abRecaptureTitle: 'Capture current frame as Before (A)',
+  abCapturedToast: 'Captured current frame as Before (A) snapshot',
+  abNoFrameToast: 'No rendered video frame to capture yet',
+  reloadErrorBadge: 'Watch Reload Error',
+  reloadErrorDismiss: 'Dismiss',
+};
+
+const CANVAS_OVERLAY_TOOLS_I18N: Partial<Record<Locale, CanvasOverlayToolsCopy>> = {
+  'zh-CN': {
+    safeAreaOff: '安全区',
+    safeArea16x9: '16:9 安全区',
+    safeArea9x16: '9:16 竖屏安全区',
+    safeAreaTitle: '切换画面安全区参考线（关 / 16:9 字幕安全区 / 9:16 抖音小红书安全区）',
+    safeActionLabel: '动作安全 90%',
+    safeTitleLabel: '字幕安全 80%',
+    safeTopUiLabel: '顶部状态栏',
+    safeCaptionLabel: '底部文案 / 导航',
+    safeActionsLabel: '右侧互动栏',
+    safeZoneLabel: '安全展示区',
+    abLabel: 'A/B',
+    abTitle: '前后对比（点击开启/关闭 A/B 分屏滑块）',
+    abBefore: 'BEFORE',
+    abAfter: 'AFTER',
+    abRecaptureTitle: '重新截取当前画面作为对比基准 (A)',
+    abCapturedToast: '已截取当前画面作为 Before (A) 对比基准',
+    abNoFrameToast: '暂无可截取的视频帧',
+    reloadErrorBadge: '热重载失败',
+    reloadErrorDismiss: '关闭提示',
+  },
+  'zh-TW': {
+    safeAreaOff: '安全區',
+    safeArea16x9: '16:9 安全區',
+    safeArea9x16: '9:16 直式安全區',
+    safeAreaTitle: '切換畫面安全區參考線（關 / 16:9 字幕安全區 / 9:16 Reels-TikTok 安全區）',
+    safeActionLabel: '動作安全 90%',
+    safeTitleLabel: '字幕安全 80%',
+    safeTopUiLabel: '頂部狀態列',
+    safeCaptionLabel: '底部文案 / 導覽',
+    safeActionsLabel: '右側互動列',
+    safeZoneLabel: '安全顯示區',
+    abLabel: 'A/B',
+    abTitle: '前後對比（點擊開啟/關閉 A/B 分屏滑塊）',
+    abBefore: 'BEFORE',
+    abAfter: 'AFTER',
+    abRecaptureTitle: '重新擷取目前畫面作為對比基準 (A)',
+    abCapturedToast: '已擷取目前畫面作為 Before (A) 對比基準',
+    abNoFrameToast: '尚無可擷取的影片影格',
+    reloadErrorBadge: '熱重載失敗',
+    reloadErrorDismiss: '關閉提示',
+  },
+  en: EN_OVERLAY_TOOLS_COPY,
+  ja: {
+    safeAreaOff: 'セーフエリア',
+    safeArea16x9: '16:9 セーフ',
+    safeArea9x16: '9:16 セーフ',
+    safeAreaTitle: 'セーフエリアガイド切替（オフ / 16:9 タイトルセーフ / 9:16 Reels-TikTok）',
+    safeActionLabel: 'アクションセーフ 90%',
+    safeTitleLabel: 'タイトルセーフ 80%',
+    safeTopUiLabel: '上部 UI',
+    safeCaptionLabel: '下部キャプション / ナビ',
+    safeActionsLabel: '右操作バー',
+    safeZoneLabel: 'セーフゾーン',
+    abLabel: 'A/B',
+    abTitle: 'Before / After A/B 比較スライダー',
+    abBefore: 'BEFORE',
+    abAfter: 'AFTER',
+    abRecaptureTitle: '現在のフレームを Before (A) として再取得',
+    abCapturedToast: '現在のフレームを Before (A) として保存しました',
+    abNoFrameToast: '取得できるフレームがまだありません',
+    reloadErrorBadge: 'リロード失敗',
+    reloadErrorDismiss: '閉じる',
+  },
+  ko: {
+    safeAreaOff: '세이프 영역',
+    safeArea16x9: '16:9 세이프',
+    safeArea9x16: '9:16 세이프',
+    safeAreaTitle: '세이프 영역 가이드 전환 (끄기 / 16:9 타이틀 세이프 / 9:16 릴스-틱톡)',
+    safeActionLabel: '액션 세이프 90%',
+    safeTitleLabel: '타이틀 세이프 80%',
+    safeTopUiLabel: '상단 UI',
+    safeCaptionLabel: '하단 캡션 / 네비',
+    safeActionsLabel: '우측 액션 바',
+    safeZoneLabel: '안전 영역',
+    abLabel: 'A/B',
+    abTitle: '전후 비교 A/B 분할 슬라이더',
+    abBefore: 'BEFORE',
+    abAfter: 'AFTER',
+    abRecaptureTitle: '현재 프레임을 Before (A)로 다시 캡처',
+    abCapturedToast: '현재 프레임을 Before (A) 스냅샷으로 저장했습니다',
+    abNoFrameToast: '캡처할 비디오 프레임이 아직 없습니다',
+    reloadErrorBadge: '자동 리로드 오류',
+    reloadErrorDismiss: '닫기',
+  },
+};
+
+export function getCanvasOverlayToolsCopy(locale: Locale): CanvasOverlayToolsCopy {
+  return CANVAS_OVERLAY_TOOLS_I18N[locale] ?? EN_OVERLAY_TOOLS_COPY;
+}

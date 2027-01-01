@@ -149,6 +149,38 @@ export interface ClipBoundsMessage {
   rotation_deg: number;
 }
 
+export interface HitTestResultMessage {
+  type: 'hit_test_result';
+  req_id: number;
+  hit: boolean;
+  track_id: string;
+  clip_id: string;
+  pts_ns: number;
+  corners?: Array<{ x: number; y: number }>;
+  aabb?: { min_x: number; min_y: number; max_x: number; max_y: number } | null;
+  anchor?: { x: number; y: number } | null;
+  rotation_deg?: number;
+}
+
+export interface AnnotationSnapshotSavedMessage {
+  type: 'annotation_snapshot_saved';
+  note_id: string;
+  annotated_image_path: string;
+  ok?: boolean;
+  error?: string | null;
+}
+
+export interface DraftReloadedMessage {
+  type: 'draft_reloaded';
+  pts_ns: number;
+  change_level?: string;
+}
+
+export interface ReloadErrorMessage {
+  type: 'reload_error';
+  error: string;
+}
+
 export interface PreviewConnectionInfo {
   wsUrl: string;
   token?: string;
@@ -198,6 +230,9 @@ export type ClientCommand =
   | { type: 'browse_save_path'; default_path?: string; format?: string }
   | { type: 'get_draft_json' }
   | { type: 'get_clip_bounds'; req_id: number; track_id: string; clip_id: string; pts_ns: number }
+  | { type: 'hit_test'; req_id: number; pts_ns: number; x: number; y: number }
+  | { type: 'save_annotation_snapshot'; note_id: string; png_base64: string }
+  | { type: 'set_canvas_aspect'; width: number; height: number }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

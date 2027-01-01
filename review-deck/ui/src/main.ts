@@ -9,7 +9,10 @@ import './styles/export_popover.css';
 import './styles/draft_viewer.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
-import { CanvasToolsController } from './canvas_tools';
+import {
+  CanvasToolsController,
+  SafeAreaOverlayController,
+} from './canvas_tools';
 import { PreviewControls } from './controls';
 import { DraftViewerModal } from './draft_viewer';
 import { ExportPopoverController } from './export_popover';
@@ -95,14 +98,17 @@ function bootstrap(): void {
       controls.applyState(state);
       previewSettings.applyState(state);
       canvasTools.applyState(state);
+      safeAreaOverlay.setLoaded(state.loaded);
       exportPopover.setLoaded(state.loaded);
       draftViewer.setLoaded(state.loaded, state.draft_path);
       timelinePanel.setLoaded(state.loaded);
       stickyNotes.syncTimeline();
       if (!state.loaded) {
+        controls.setReloadError(null);
         hoverBounds.clearCache();
         renderer.clear();
         stickyNotes.reposition();
+        safeAreaOverlay.reposition();
         if (pendingDraftToLoad) {
           const req = pendingDraftToLoad;
           pendingDraftToLoad = null;
@@ -160,6 +166,18 @@ function bootstrap(): void {
     onClipBounds: (res) => {
       hoverBounds.handleClipBounds(res);
     },
+    onHitTestResult: (res) => {
+      stickyNotes.handleHitTestResult(res);
+    },
+    onAnnotationSnapshotSaved: (res) => {
+      stickyNotes.handleAnnotationSnapshotSaved(res);
+    },
+    onDraftReloaded: () => {
+      controls.setReloadError(null);
+    },
+    onReloadError: (res) => {
+      controls.setReloadError(res.error);
+    },
     onFrame: (frame) => {
       renderer.enqueueFrame(frame);
       playheadClock.syncFromServer(frame.ptsNs, {
@@ -172,6 +190,7 @@ function bootstrap(): void {
       controls.setConnectionStatus(status, detail);
       if (status === 'disconnected') {
         agentStatus.reset();
+        controls.setReloadError(null);
         hoverBounds.clearCache();
       }
       if (status === 'connected' && pendingDraftToLoad) {
@@ -225,6 +244,7 @@ function bootstrap(): void {
     notesDrawerEl: requireEl('notes-drawer'),
     applyNowBtn: requireEl('apply-now-btn') as HTMLButtonElement,
     toastEl: requireEl('toast-banner'),
+    getPreviewCanvas: () => canvas,
     getVideoRectCss: () => renderer.getVideoRectCss(),
     getPlaybackContext: () => ({
       loaded: controls.isLoaded,
@@ -278,7 +298,11 @@ function bootstrap(): void {
     },
     onPopoverClose: () => {
       timelinePanel.clearSelection();
+      hoverBounds.showHitTestResult(null);
     },
+    onRequestHitTest: (req) => wsClient.send({ type: 'hit_test', ...req }),
+    onSaveAnnotationSnapshot: (req) => wsClient.send({ type: 'save_annotation_snapshot', ...req }),
+    onHitTestHighlight: (res) => hoverBounds.showHitTestResult(res),
     onApplyNotes: async (notes, draftPath) => {
       if (wsClient.isOpen()) {
         wsClient.send({ type: 'set_review_notes', notes });
@@ -386,6 +410,16 @@ function bootstrap(): void {
       exportPopover.close();
       stickyNotes.closeDrawer();
     },
+    onSetCanvasAspect: (width, height) => {
+      wsClient.send({ type: 'set_canvas_aspect', width, height });
+    },
+  });
+
+  const safeAreaOverlay = new SafeAreaOverlayController({
+    groupEl: requireEl('canvas-view-tools'),
+    btnEl: requireEl('safe-area-btn') as HTMLButtonElement,
+    svgEl: requireEl('safe-area-svg') as unknown as SVGSVGElement,
+    getVideoRectCss: () => renderer.getVideoRectCss(),
   });
 
   const exportPopover = new ExportPopoverController({
@@ -451,6 +485,7 @@ function bootstrap(): void {
     controls.refreshLocale();
     previewSettings.refreshLocale();
     canvasTools.refreshLocale();
+    safeAreaOverlay.refreshLocale();
     exportPopover.refreshLocale();
     draftViewer.refreshLocale();
     stickyNotes.refreshLocale();
@@ -464,6 +499,7 @@ function bootstrap(): void {
   renderer.setOnLayoutChange(() => {
     stickyNotes.reposition();
     hoverBounds.reposition();
+    safeAreaOverlay.reposition();
   });
 
   void bridge.init();

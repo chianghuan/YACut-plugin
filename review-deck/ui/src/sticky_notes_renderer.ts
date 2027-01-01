@@ -18,6 +18,11 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export type NormToPxFn = (normX: number, normY: number) => { x: number; y: number };
 
+export function formatPickedClipBadge(trackId?: string, clipId?: string): string {
+  if (!clipId) return '';
+  return trackId ? `${trackId}/${clipId}` : clipId;
+}
+
 export function renderStickySvg(params: {
   svgEl: SVGSVGElement;
   loaded: boolean;
@@ -140,7 +145,8 @@ export function renderStickyPins(params: {
     pin.className = `sticky-pin sticky-pin-${note.shape}${hl}`;
     pin.dataset.noteId = note.id;
     pin.textContent = String(idx + 1);
-    pin.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}] ${note.text}`;
+    const clipBadge = formatPickedClipBadge(note.track_id, note.clip_id);
+    pin.title = `#${idx + 1} [${shapeLabel(note.shape)} · ${note.timecode}${clipBadge ? ` · ${clipBadge}` : ''}] ${note.text}`;
     const { x, y } = toStagePx(note.normX, note.normY);
     pin.style.left = `${Math.round(x)}px`;
     pin.style.top = `${Math.round(y)}px`;
@@ -261,12 +267,21 @@ export function renderNotesDrawer(params: {
     const body = document.createElement('button');
     body.type = 'button';
     body.className = 'notes-drawer-item-body';
+    const clipBadge = !note.target ? formatPickedClipBadge(note.track_id, note.clip_id) : '';
     body.innerHTML = `
       <span class="notes-drawer-badge">#${idx + 1}</span>
       <span class="notes-drawer-kind">${shapeLabel(note.shape)}</span>
       <span class="notes-drawer-tc">${note.timecode}</span>
+      ${clipBadge ? '<span class="notes-drawer-clip-badge"></span>' : ''}
       <span class="notes-drawer-text"></span>
     `;
+    if (clipBadge) {
+      const clipBadgeEl = body.querySelector('.notes-drawer-clip-badge') as HTMLElement | null;
+      if (clipBadgeEl) {
+        clipBadgeEl.textContent = clipBadge;
+        clipBadgeEl.title = clipBadge;
+      }
+    }
     (body.querySelector('.notes-drawer-text') as HTMLElement).textContent = note.target
       ? `[${formatTimelineTargetBadge(note.target)}] ${note.text}`
       : note.text;
@@ -323,6 +338,9 @@ export function createStickyPopoverDom(params: {
       <span class="sticky-popover-meta">#${noteNumber} · ${state.timecode} · ${geoText}</span>
       <button type="button" class="sticky-close-btn" aria-label="${m.close}">×</button>
     </div>
+    <div class="sticky-popover-clip-row" hidden>
+      <span class="sticky-popover-clip-badge"></span>
+    </div>
     <textarea class="sticky-textarea" rows="3" placeholder="${m.notePlaceholder}"></textarea>
     <div class="sticky-popover-actions">
       ${state.mode === 'edit' ? `<button type="button" class="sticky-btn sticky-btn-danger" data-action="delete">${m.delete}</button>` : '<span></span>'}
@@ -332,6 +350,8 @@ export function createStickyPopoverDom(params: {
       </div>
     </div>
   `;
+
+  updateStickyPopoverClipBadge(pop, state.track_id, state.clip_id);
 
   const textarea = pop.querySelector('.sticky-textarea') as HTMLTextAreaElement;
   textarea.value = state.initialText;
@@ -361,6 +381,25 @@ export function createStickyPopoverDom(params: {
   });
 
   return { pop, textarea };
+}
+
+export function updateStickyPopoverClipBadge(
+  pop: HTMLElement,
+  trackId?: string,
+  clipId?: string,
+): void {
+  const row = pop.querySelector<HTMLElement>('.sticky-popover-clip-row');
+  const badge = pop.querySelector<HTMLElement>('.sticky-popover-clip-badge');
+  if (!row || !badge) return;
+  const label = formatPickedClipBadge(trackId, clipId);
+  if (label) {
+    badge.textContent = label;
+    badge.title = label;
+    row.hidden = false;
+  } else {
+    badge.textContent = '';
+    row.hidden = true;
+  }
 }
 
 export function positionStickyPopover(

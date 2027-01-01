@@ -1,14 +1,18 @@
 import {
   type AgentStatusMessage,
+  type AnnotationSnapshotSavedMessage,
   type BrowseSavePathResultMessage,
   type ClientCommand,
   type ClipBoundsMessage,
   type DecodedFrame,
   type DraftJsonMessage,
+  type DraftReloadedMessage,
   type ExportCapabilitiesMessage,
   type ExportStatusMessage,
+  type HitTestResultMessage,
   type PreviewStateMessage,
   parseBinaryFrame,
+  type ReloadErrorMessage,
   type ReviewNotesMessage,
   type TimelineMessage,
 } from './protocol';
@@ -25,6 +29,10 @@ export interface PreviewWsCallbacks {
   onBrowseSavePathResult?: (msg: BrowseSavePathResultMessage) => void;
   onDraftJson?: (msg: DraftJsonMessage) => void;
   onClipBounds?: (msg: ClipBoundsMessage) => void;
+  onHitTestResult?: (msg: HitTestResultMessage) => void;
+  onAnnotationSnapshotSaved?: (msg: AnnotationSnapshotSavedMessage) => void;
+  onDraftReloaded?: (msg: DraftReloadedMessage) => void;
+  onReloadError?: (msg: ReloadErrorMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -140,7 +148,11 @@ export class PreviewWsClient {
             | ExportCapabilitiesMessage
             | BrowseSavePathResultMessage
             | DraftJsonMessage
-            | ClipBoundsMessage;
+            | ClipBoundsMessage
+            | HitTestResultMessage
+            | AnnotationSnapshotSavedMessage
+            | DraftReloadedMessage
+            | ReloadErrorMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
           } else if (parsed && parsed.type === 'review_notes') {
@@ -159,6 +171,14 @@ export class PreviewWsClient {
             this.callbacks.onDraftJson?.(parsed);
           } else if (parsed && parsed.type === 'clip_bounds') {
             this.callbacks.onClipBounds?.(parsed);
+          } else if (parsed && parsed.type === 'hit_test_result') {
+            this.callbacks.onHitTestResult?.(parsed);
+          } else if (parsed && parsed.type === 'annotation_snapshot_saved') {
+            this.callbacks.onAnnotationSnapshotSaved?.(parsed);
+          } else if (parsed && parsed.type === 'draft_reloaded') {
+            this.callbacks.onDraftReloaded?.(parsed);
+          } else if (parsed && parsed.type === 'reload_error') {
+            this.callbacks.onReloadError?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.

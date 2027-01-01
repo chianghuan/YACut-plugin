@@ -1,4 +1,5 @@
-import { msg } from './i18n';
+import { getLocale, msg } from './i18n';
+import { getCanvasOverlayToolsCopy } from './i18n/canvas_tools_i18n';
 import type { PlaybackState, PreviewStateMessage } from './protocol';
 import type { TimelinePlayheadClock } from './timeline_clock';
 import type { ConnectionStatus } from './ws_client';
@@ -47,6 +48,10 @@ export class PreviewControls {
   private readonly errorBanner: HTMLElement;
   private readonly errorText: HTMLElement;
   private readonly errorDismiss: HTMLButtonElement;
+  private readonly reloadErrorBanner: HTMLElement;
+  private readonly reloadErrorBadge: HTMLElement;
+  private readonly reloadErrorText: HTMLElement;
+  private readonly reloadErrorDismiss: HTMLButtonElement;
   private readonly emptyState: HTMLElement;
   private readonly emptyLoadForm: HTMLFormElement;
   private readonly emptyPathInput: HTMLInputElement;
@@ -89,6 +94,10 @@ export class PreviewControls {
     this.errorBanner = this.mustEl('error-banner');
     this.errorText = this.mustEl('error-text');
     this.errorDismiss = this.mustEl('error-dismiss') as HTMLButtonElement;
+    this.reloadErrorBanner = this.mustEl('reload-error-banner');
+    this.reloadErrorBadge = this.mustEl('reload-error-badge');
+    this.reloadErrorText = this.mustEl('reload-error-text');
+    this.reloadErrorDismiss = this.mustEl('reload-error-dismiss') as HTMLButtonElement;
     this.emptyState = this.mustEl('empty-state');
     this.emptyLoadForm = this.mustEl('empty-load-form') as HTMLFormElement;
     this.emptyPathInput = this.mustEl('empty-path-input') as HTMLInputElement;
@@ -166,6 +175,10 @@ export class PreviewControls {
 
     this.errorDismiss.addEventListener('click', () => {
       this.setError(null);
+    });
+
+    this.reloadErrorDismiss.addEventListener('click', () => {
+      this.setReloadError(null);
     });
 
     this.emptyLoadForm.addEventListener('submit', (ev: SubmitEvent) => {
@@ -355,6 +368,10 @@ export class PreviewControls {
     this.muteBtn.title = m.muteTitle;
     this.errorDismiss.title = m.close;
     this.errorDismiss.setAttribute('aria-label', m.close);
+    const overlayCopy = getCanvasOverlayToolsCopy(getLocale());
+    this.reloadErrorBadge.textContent = overlayCopy.reloadErrorBadge;
+    this.reloadErrorDismiss.title = overlayCopy.reloadErrorDismiss;
+    this.reloadErrorDismiss.setAttribute('aria-label', overlayCopy.reloadErrorDismiss);
     this.setConnectionStatus(this.lastConnStatus, this.lastConnDetail);
   }
 
@@ -401,6 +418,17 @@ export class PreviewControls {
     } else {
       this.errorText.textContent = '';
       this.errorBanner.hidden = true;
+    }
+  }
+
+  public setReloadError(message: string | null): void {
+    if (message) {
+      this.reloadErrorText.textContent = message;
+      this.reloadErrorText.title = message;
+      this.reloadErrorBanner.hidden = false;
+    } else {
+      this.reloadErrorText.textContent = '';
+      this.reloadErrorBanner.hidden = true;
     }
   }
 

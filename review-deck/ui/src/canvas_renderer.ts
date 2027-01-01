@@ -192,6 +192,28 @@ export class CanvasRenderer {
     return this.videoRectCss;
   }
 
+  public hasFrame(): boolean {
+    return this.lastBitmap !== null;
+  }
+
+  public captureVideoDataUrl(): string | null {
+    const bitmap = this.lastBitmap;
+    if (!bitmap || bitmap.width <= 0 || bitmap.height <= 0) {
+      return null;
+    }
+    const offscreen = document.createElement('canvas');
+    offscreen.width = bitmap.width;
+    offscreen.height = bitmap.height;
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height);
+    try {
+      return offscreen.toDataURL('image/jpeg', 0.94);
+    } catch {
+      return null;
+    }
+  }
+
   public setOnLayoutChange(cb: (() => void) | null): void {
     this.onLayoutChange = cb;
   }

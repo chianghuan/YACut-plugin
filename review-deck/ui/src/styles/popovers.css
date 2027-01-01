@@ -127,6 +127,12 @@
   color: var(--text-primary);
 }
 
+.canvas-tool-btn.is-toggle-on {
+  background: rgba(79, 140, 255, 0.2);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .canvas-tool-sep {
   width: 1px;
   height: 12px;

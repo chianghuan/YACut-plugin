@@ -1,5 +1,5 @@
 import type { VideoRectCss } from './canvas_renderer';
-import type { ClipBoundsMessage } from './protocol';
+import type { ClipBoundsMessage, HitTestResultMessage } from './protocol';
 import type { HoveredTimelineClip } from './timeline_panel';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -71,6 +71,8 @@ export class HoverBoundsOverlayController {
   private readonly deps: HoverBoundsOverlayDeps;
   private hoveredClip: HoveredTimelineClip | null = null;
   private currentBounds: ClipBoundsMessage | null = null;
+  private hitTestClip: HoveredTimelineClip | null = null;
+  private hitTestBounds: ClipBoundsMessage | null = null;
   private nextReqId = 1;
   private activeReqId = 0;
   private readonly cache = new Map<string, ClipBoundsMessage>();
@@ -87,10 +89,54 @@ export class HoverBoundsOverlayController {
     if (!clip) {
       this.activeReqId = 0;
       this.currentBounds = null;
-      this.clearSvg();
+      if (this.hitTestClip && this.hitTestBounds) {
+        this.render(this.hitTestClip, this.hitTestBounds);
+      } else {
+        this.clearSvg();
+      }
       return;
     }
     this.queryForCurrentPlayhead(true);
+  }
+
+  public showHitTestResult(msg: HitTestResultMessage | null): void {
+    if (!msg?.hit || !msg.clip_id || !msg.corners || msg.corners.length < 3) {
+      this.hitTestClip = null;
+      this.hitTestBounds = null;
+      if (this.hoveredClip && this.currentBounds) {
+        this.render(this.hoveredClip, this.currentBounds);
+      } else if (!this.hoveredClip) {
+        this.clearSvg();
+      }
+      return;
+    }
+
+    const hitClip: HoveredTimelineClip = {
+      trackId: msg.track_id,
+      clipId: msg.clip_id,
+      type: 'video',
+      label: msg.clip_id,
+      startMs: 0,
+      endMs: Number.MAX_SAFE_INTEGER,
+    };
+    const hitBounds: ClipBoundsMessage = {
+      type: 'clip_bounds',
+      req_id: msg.req_id,
+      track_id: msg.track_id,
+      clip_id: msg.clip_id,
+      pts_ns: msg.pts_ns,
+      visible: true,
+      corners: msg.corners,
+      aabb: msg.aabb ?? null,
+      anchor: msg.anchor ?? null,
+      rotation_deg: msg.rotation_deg ?? 0,
+    };
+    this.hitTestClip = hitClip;
+    this.hitTestBounds = hitBounds;
+
+    if (!this.hoveredClip) {
+      this.render(hitClip, hitBounds);
+    }
   }
 
   public onPlayheadChange(ptsNs: number): void {
@@ -154,10 +200,13 @@ export class HoverBoundsOverlayController {
   }
 
   public reposition(): void {
-    if (!this.hoveredClip || !this.currentBounds) {
+    if (this.hoveredClip && this.currentBounds) {
+      this.render(this.hoveredClip, this.currentBounds);
       return;
     }
-    this.render(this.hoveredClip, this.currentBounds);
+    if (this.hitTestClip && this.hitTestBounds) {
+      this.render(this.hitTestClip, this.hitTestBounds);
+    }
   }
 
   public clearCache(): void {
@@ -165,6 +214,8 @@ export class HoverBoundsOverlayController {
     this.cancelThrottleTimer();
     this.activeReqId = 0;
     this.currentBounds = null;
+    this.hitTestClip = null;
+    this.hitTestBounds = null;
     this.clearSvg();
   }
 
@@ -173,6 +224,8 @@ export class HoverBoundsOverlayController {
     this.cache.clear();
     this.hoveredClip = null;
     this.currentBounds = null;
+    this.hitTestClip = null;
+    this.hitTestBounds = null;
     this.activeReqId = 0;
     this.clearSvg();
   }
