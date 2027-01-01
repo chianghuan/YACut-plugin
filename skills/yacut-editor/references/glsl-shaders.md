@@ -64,7 +64,8 @@ Agents **only** author **plaintext bare directories** (`package.json` + optional
 | `id` | Yes | Reverse-DNS ID (e.g. `"com.custom.filter.glow_tint"`) |
 | `version` | Yes | Semver string (e.g. `"1.0.0"`) |
 | `kind` | Yes | `"transition"` \| `"filter"` \| `"generator"` *(generators are referenced in Draft v1 clips as `"type": "graphic"`)* |
-| `view_box` | No | `{ "width": W, "height": H }` or `[W, H]` — intrinsic size for generators (makes `sizing_mode` default to `"native_size"`) |
+| `view_box` | No | `{ "width": W, "height": H }` or `[W, H]` — intrinsic size for generators (defaults `sizing_mode` to `"native_size"` unless `sizing` is set) |
+| `sizing` | No | `"fit_canvas"` \| `"native_size"` — explicit default sizing for generators (use `"fit_canvas"` on full-frame scene/HUD packages with `view_box` for aspect-fit across canvas ratio switches) |
 | `bounds_padding` | No | Canvas px expansion (`0..2048`) for glows/shadows: uniform number (`package.json` only) or `{"top","right","bottom","left"}` |
 | `outputs` | No | Multi-outlet port names (`1..8` unique strings, default `["final"]`, e.g. `["final", "mask"]`; no `rt_`/`builtin:`/`input_a`/`input_b`) |
 | `params` | No | Array of `{ "name", "type", "default", "min"?, "max"?, "animatable"? }`. `type`: `"f64"`, `"i64"`, `"bignumber"`, `"bool"`, `"vec2"`, `"vec3"`, `"vec4"`, `"rgba"`, `"string"`, or `"json"`. **`"json"` forbids `min`, `max`, and `animatable: true`** (`invalid_argument`), and accepts native JSON objects/arrays directly in `default`. |

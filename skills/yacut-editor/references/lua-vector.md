@@ -37,6 +37,7 @@ Author bare directories (`package.json` + `scripts/` + optional `assets/`) and v
 ```
 - **SVG/Asset Auto-Discovery**: Files placed under `assets/`, `svgs/`, or `.svg` files at the package root are automatically discovered and readable via `svg.asset("assets/icon.svg")` or `c:draw_svg_asset("assets/icon.svg", { x = 16, y = 16, w = 48, h = 48 })`.
 - **`"type": "json"` params**: Forbid `min`, `max`, and `animatable: true`; accept native JSON objects/arrays directly in `default` (no manual string escaping), and arrive in Lua `p` as deep-frozen read-only tables supporting `#t`, `ipairs(t)`, and `pairs(t)`.
+- **Canvas Aspect-Ratio Switching (`sizing`)**: For full-bleed backgrounds, omit `view_box` and draw against `(sys.width, sys.height)` so any ratio (`16:9` / `9:16` / `1:1`) fills cleanly. For fixed-design scenes or HUDs with `view_box` (e.g. `[1920, 1080]`), add `"sizing": "fit_canvas"` in `package.json` so aspect changes rasterize and composite with distortion-free `aspect_fit` (leave `"sizing"` omitted for pixel-sized stickers/lower-thirds that should stay `native_size`).
 
 ---
 
