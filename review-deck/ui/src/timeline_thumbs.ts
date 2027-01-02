@@ -98,7 +98,13 @@ export class TimelineThumbnailStripRenderer {
     this.loader.clearCache();
   }
 
-  private populate({ scrollEl, viewWidth, tracksEl, timeline, pxPerSec }: VisibleThumbsContext): void {
+  private populate({
+    scrollEl,
+    viewWidth,
+    tracksEl,
+    timeline,
+    pxPerSec,
+  }: VisibleThumbsContext): void {
     this.loader.bumpGeneration();
 
     const scrollLeft = scrollEl.scrollLeft;

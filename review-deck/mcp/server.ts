@@ -245,8 +245,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
             note: {
               type: 'string',
-              description:
-                'Optional ~10-char edit summary saved into draft snapshot history.',
+              description: 'Optional ~10-char edit summary saved into draft snapshot history.',
             },
           },
           required: ['draft_path'],
@@ -290,8 +289,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       typeof args.resource_root === 'string' && args.resource_root.trim()
         ? args.resource_root.trim()
         : undefined;
-    const note =
-      typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
+    const note = typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
     const mode = getHostMode();
     const hostHint =
       mode === 'workbuddy'
@@ -444,8 +442,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       typeof args.resource_root === 'string' && args.resource_root.trim()
         ? args.resource_root.trim()
         : undefined;
-    const note =
-      typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
+    const note = typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
     if (!draftPath) {
       return {
         isError: true,

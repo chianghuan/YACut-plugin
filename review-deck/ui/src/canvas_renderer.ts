@@ -125,16 +125,18 @@ export class CanvasRenderer {
     const ih = bitmap.height;
     if (iw <= 0 || ih <= 0) return;
 
-    // Leave a tiny breathing margin so the video frame boundary is always distinguishable
-    // from the non-video matte workspace area.
-    const padPx = Math.round(8 * this.dpr);
-    const availW = Math.max(1, cw - padPx * 2);
-    const availH = Math.max(1, ch - padPx * 2);
+    // Leave breathing margins around the video frame, with extra bottom clearance so the
+    // upward-protruding timeline collapse/drag handle never overlaps the bottom of the frame.
+    const padX = Math.round(10 * this.dpr);
+    const padTop = Math.round(10 * this.dpr);
+    const padBottom = Math.round(28 * this.dpr);
+    const availW = Math.max(1, cw - padX * 2);
+    const availH = Math.max(1, ch - padTop - padBottom);
     const scale = Math.min(availW / iw, availH / ih);
     const drawW = Math.max(1, Math.round(iw * scale));
     const drawH = Math.max(1, Math.round(ih * scale));
-    const drawX = Math.floor((cw - drawW) / 2);
-    const drawY = Math.floor((ch - drawH) / 2);
+    const drawX = padX + Math.floor((availW - drawW) / 2);
+    const drawY = padTop + Math.floor((availH - drawH) / 2);
 
     // Subtle shadow + crisp frame edge around the actual video canvas.
     this.ctx.save();

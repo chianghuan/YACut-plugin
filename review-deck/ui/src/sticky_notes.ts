@@ -178,6 +178,7 @@ export class StickyNotesController {
       anchorClientX,
       initialText: '',
     });
+    this.deps.onEditTimelineTarget?.(target);
   }
 
   public reposition(): void {
@@ -673,6 +674,7 @@ export class StickyNotesController {
     this.popoverState = null;
     if (hadPopover) {
       this.deps.onEditingNoteChange?.(null);
+      this.deps.onEditTimelineTarget?.(undefined);
       this.deps.onHitTestHighlight?.(null);
       this.deps.onPopoverClose?.();
     }

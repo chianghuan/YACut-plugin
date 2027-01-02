@@ -113,7 +113,7 @@ export interface TimelineTransitionItem {
 
 export interface TimelineClipItem {
   id: string;
-  type: 'video' | 'image' | 'audio' | 'text' | 'effect' | 'adjustment' | 'graphic';
+  type: 'video' | 'image' | 'audio' | 'text' | 'effect' | 'adjustment' | 'graphic' | 'generator';
   asset: string;
   label: string;
   start_ms: number;
@@ -196,6 +196,49 @@ export interface ReloadErrorMessage {
   error: string;
 }
 
+export interface MediaImportedMessage {
+  type: 'media_imported';
+  mode: 'append_to_draft' | 'import_only';
+  count: number;
+  files: string[];
+}
+
+export interface HistoryEntry {
+  rev: number;
+  file: string;
+  ts: string;
+  sha256: string;
+  trigger: string;
+  change_level: string;
+  note: string;
+  asset_count: number;
+}
+
+export interface HistoryListMessage {
+  type: 'history_list';
+  ok: boolean;
+  draft_path?: string;
+  cursor?: number;
+  max_entries?: number;
+  can_undo?: boolean;
+  can_redo?: boolean;
+  entries?: HistoryEntry[];
+  error?: string;
+}
+
+export interface HistoryRestoreMessage {
+  type: 'history_undo' | 'history_redo' | 'history_restore';
+  ok: boolean;
+  draft_path?: string;
+  from_rev?: number;
+  to_rev?: number;
+  note?: string;
+  auto_saved_external?: boolean;
+  drifted_assets?: string[];
+  warnings?: string[];
+  error?: string;
+}
+
 export interface PreviewConnectionInfo {
   wsUrl: string;
   token?: string;
@@ -248,11 +291,16 @@ export type ClientCommand =
   | { type: 'browse_open_folder'; initial_path?: string }
   | { type: 'workspace_add_media'; workspace_dir?: string }
   | { type: 'workspace_create_blank_draft'; workspace_dir?: string }
+  | { type: 'draft_append_media'; mode?: 'append_to_draft' | 'import_only' }
   | { type: 'get_draft_json' }
   | { type: 'get_clip_bounds'; req_id: number; track_id: string; clip_id: string; pts_ns: number }
   | { type: 'hit_test'; req_id: number; pts_ns: number; x: number; y: number }
   | { type: 'save_annotation_snapshot'; note_id: string; png_base64: string }
   | { type: 'set_canvas_aspect'; width: number; height: number }
+  | { type: 'history_list'; limit?: number }
+  | { type: 'history_undo'; steps?: number }
+  | { type: 'history_redo'; steps?: number }
+  | { type: 'history_restore'; rev: number }
   | { type: 'shutdown' };
 
 const HEADER_BYTES = 28;

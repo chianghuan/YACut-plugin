@@ -444,8 +444,10 @@ export function isIgnoredStageTarget(target: EventTarget | null): boolean {
     el.closest('#empty-state') ||
       el.closest('.sticky-pin') ||
       el.closest('.sticky-popover') ||
-      el.closest('.notes-drawer') ||
-      el.closest('.agent-status-bar') ||
-      el.closest('.sticky-shape-hit'),
+      el.closest('#notes-drawer, .notes-drawer') ||
+      el.closest('#agent-status-bar, .agent-status-bar') ||
+      el.closest('#error-banner, #reload-error-banner, #toast-banner') ||
+      el.closest('.sticky-shape-hit') ||
+      el.closest('[data-stage-ui]'),
   );
 }

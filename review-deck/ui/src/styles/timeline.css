@@ -293,6 +293,7 @@
 
 .tl-scroll {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -370,6 +371,7 @@
 
 .tl-tracks {
   position: relative;
+  z-index: 1;
 }
 
 .tl-track-lane {
@@ -435,7 +437,7 @@
     filter 120ms ease;
 }
 
-.tl-clip:hover {
+.tl-clip:hover:not(:has(.tl-fx-chip:hover, .tl-matte-chip:hover)) {
   border-color: #fbbf24;
   box-shadow:
     0 0 0 2px rgba(245, 158, 11, 0.85),
@@ -454,14 +456,25 @@
 }
 
 .tl-clip:has(
+  .tl-fx-chip:hover,
+  .tl-fx-chip.is-selected,
+  .tl-fx-chip.is-note-hovered,
+  .tl-fx-chip.is-matte-source-hovered,
+  .tl-matte-chip:hover
+) {
+  overflow: visible;
+  z-index: 11;
+}
+
+.tl-clip:has(
     .tl-fx-chip:hover,
     .tl-fx-chip.is-selected,
     .tl-fx-chip.is-note-hovered,
     .tl-fx-chip.is-matte-source-hovered,
     .tl-matte-chip:hover
-  ) {
+  )
+  .tl-fx-chips {
   overflow: visible;
-  z-index: 11;
 }
 
 .tl-track-lane.is-compact .tl-clip {
@@ -638,7 +651,7 @@
   left: 0;
   width: 0;
   pointer-events: none;
-  z-index: 10;
+  z-index: 20;
   will-change: transform;
 }
 

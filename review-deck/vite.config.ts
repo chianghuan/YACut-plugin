@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -22,7 +24,7 @@ function renameToPreviewHtml(): Plugin {
 
 export default defineConfig({
   root: path.resolve(__dirname, 'ui'),
-  plugins: [viteSingleFile(), renameToPreviewHtml()],
+  plugins: [react(), tailwindcss(), viteSingleFile(), renameToPreviewHtml()],
   build: {
     outDir: path.resolve(__dirname, 'dist'),
     emptyOutDir: false,

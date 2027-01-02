@@ -2,7 +2,20 @@ import type { VideoRectCss } from './canvas_renderer';
 import { msg } from './i18n';
 import type { HitTestResultMessage } from './protocol';
 
-export { formatTimecode } from './controls';
+export function formatTimecode(ns: number): string {
+  const clampedMs = Math.max(0, Math.floor(ns / 1_000_000));
+  const ms = clampedMs % 1000;
+  const totalSec = Math.floor(clampedMs / 1000);
+  const sec = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const min = totalMin % 60;
+  const hr = Math.floor(totalMin / 60);
+  const hh = String(hr).padStart(2, '0');
+  const mm = String(min).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  const mmm = String(ms).padStart(3, '0');
+  return `${hh}:${mm}:${ss}.${mmm}`;
+}
 
 export type AnnotationMode = 'pin' | 'rect' | 'lasso' | 'timeline';
 export type NoteShape = AnnotationMode;

@@ -27,7 +27,7 @@ export interface DaemonConnection {
   resourceRoot?: string;
 }
 
-const DEFAULT_IDLE_TIMEOUT_SEC = 20;
+const DEFAULT_IDLE_TIMEOUT_SEC = 1800;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
 
 export function resolveYacutBinary(): string {

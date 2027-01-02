@@ -1,71 +1,4 @@
-:root {
-  color-scheme: dark light;
-  --bg-primary: var(--color-background-primary, #141417);
-  --bg-secondary: var(--color-background-secondary, #1c1d22);
-  --bg-tertiary: var(--color-background-tertiary, #262830);
-  --text-primary: var(--color-text-primary, #f0f1f4);
-  --text-secondary: var(--color-text-secondary, #a3a8b5);
-  --text-tertiary: var(--color-text-tertiary, #737988);
-  --border-primary: var(--color-border-primary, rgba(255, 255, 255, 0.1));
-  --border-secondary: var(--color-border-secondary, rgba(255, 255, 255, 0.06));
-  --accent: var(--color-ring-primary, #4f8cff);
-  --danger-bg: var(--color-background-danger, rgba(239, 68, 68, 0.16));
-  --danger-text: var(--color-text-danger, #fca5a5);
-  --danger-border: var(--color-border-danger, rgba(239, 68, 68, 0.4));
-  --warn-bg: rgba(180, 83, 9, 0.24);
-  --warn-text: #fde68a;
-  --warn-border: rgba(245, 158, 11, 0.45);
-  --warn-badge-bg: rgba(245, 158, 11, 0.24);
-  --success: var(--color-text-success, #4ade80);
-  --warning: var(--color-text-warning, #facc15);
-  --font-family: var(
-    --font-sans,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    sans-serif
-  );
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg-primary: var(--color-background-primary, #f7f8fa);
-    --bg-secondary: var(--color-background-secondary, #ffffff);
-    --bg-tertiary: var(--color-background-tertiary, #ecedf1);
-    --text-primary: var(--color-text-primary, #181a20);
-    --text-secondary: var(--color-text-secondary, #555b69);
-    --text-tertiary: var(--color-text-tertiary, #848b99);
-    --border-primary: var(--color-border-primary, rgba(0, 0, 0, 0.12));
-    --border-secondary: var(--color-border-secondary, rgba(0, 0, 0, 0.06));
-    --danger-bg: var(--color-background-danger, rgba(220, 38, 38, 0.1));
-    --danger-text: var(--color-text-danger, #b91c1c);
-    --danger-border: var(--color-border-danger, rgba(220, 38, 38, 0.35));
-    --warn-bg: #fef3c7;
-    --warn-text: #78350f;
-    --warn-border: rgba(217, 119, 6, 0.45);
-    --warn-badge-bg: rgba(217, 119, 6, 0.16);
-  }
-}
-
-:root[data-theme="light"] {
-  --bg-primary: var(--color-background-primary, #f7f8fa);
-  --bg-secondary: var(--color-background-secondary, #ffffff);
-  --bg-tertiary: var(--color-background-tertiary, #ecedf1);
-  --text-primary: var(--color-text-primary, #181a20);
-  --text-secondary: var(--color-text-secondary, #555b69);
-  --text-tertiary: var(--color-text-tertiary, #848b99);
-  --border-primary: var(--color-border-primary, rgba(0, 0, 0, 0.12));
-  --border-secondary: var(--color-border-secondary, rgba(0, 0, 0, 0.06));
-  --danger-bg: var(--color-background-danger, rgba(220, 38, 38, 0.1));
-  --danger-text: var(--color-text-danger, #b91c1c);
-  --danger-border: var(--color-border-danger, rgba(220, 38, 38, 0.35));
-  --warn-bg: #fef3c7;
-  --warn-text: #78350f;
-  --warn-border: rgba(217, 119, 6, 0.45);
-  --warn-badge-bg: rgba(217, 119, 6, 0.16);
-}
+/* Design tokens are defined in tokens.css (single source of truth). */
 
 *,
 *::before,
@@ -79,7 +12,8 @@
 }
 
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
   width: 100%;

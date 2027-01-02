@@ -69,8 +69,7 @@ export class CanvasToolsController {
     const nextLoaded = state.loaded;
     const nextW = state.width || 0;
     const nextH = state.height || 0;
-    const changed =
-      nextLoaded !== this.loaded || nextW !== this.canvasW || nextH !== this.canvasH;
+    const changed = nextLoaded !== this.loaded || nextW !== this.canvasW || nextH !== this.canvasH;
     this.loaded = nextLoaded;
     this.canvasW = nextW;
     this.canvasH = nextH;
@@ -265,8 +264,7 @@ export class SafeAreaOverlayController {
     const nextLoaded = state.loaded;
     const nextW = state.width || 0;
     const nextH = state.height || 0;
-    const changed =
-      nextLoaded !== this.loaded || nextW !== this.canvasW || nextH !== this.canvasH;
+    const changed = nextLoaded !== this.loaded || nextW !== this.canvasW || nextH !== this.canvasH;
     this.loaded = nextLoaded;
     this.canvasW = nextW;
     this.canvasH = nextH;
@@ -305,8 +303,7 @@ export class SafeAreaOverlayController {
     const copy = getCanvasOverlayToolsCopy(getLocale());
     if (this.enabled) {
       const profile = this.resolveProfile();
-      this.deps.btnEl.textContent =
-        profile === '9:16' ? copy.safeArea9x16 : copy.safeArea16x9;
+      this.deps.btnEl.textContent = profile === '9:16' ? copy.safeArea9x16 : copy.safeArea16x9;
     } else {
       this.deps.btnEl.textContent = copy.safeAreaOff;
     }

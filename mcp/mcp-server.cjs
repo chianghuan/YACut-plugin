@@ -21084,7 +21084,7 @@ function sendWsReviewNotesCommand(wsUrl, cmd, emptyFallback) {
 }
 
 // mcp/daemon_manager.ts
-var DEFAULT_IDLE_TIMEOUT_SEC = 20;
+var DEFAULT_IDLE_TIMEOUT_SEC = 1800;
 var HANDSHAKE_TIMEOUT_MS = 15e3;
 function resolveYacutBinary() {
   const envBin = process.env.YACUT_BIN?.trim();

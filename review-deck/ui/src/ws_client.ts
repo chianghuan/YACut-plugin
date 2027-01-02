@@ -11,7 +11,10 @@ import {
   type DraftReloadedMessage,
   type ExportCapabilitiesMessage,
   type ExportStatusMessage,
+  type HistoryListMessage,
+  type HistoryRestoreMessage,
   type HitTestResultMessage,
+  type MediaImportedMessage,
   type PreviewStateMessage,
   parseBinaryFrame,
   type ReloadErrorMessage,
@@ -37,6 +40,9 @@ export interface PreviewWsCallbacks {
   onAnnotationSnapshotSaved?: (msg: AnnotationSnapshotSavedMessage) => void;
   onDraftReloaded?: (msg: DraftReloadedMessage) => void;
   onReloadError?: (msg: ReloadErrorMessage) => void;
+  onMediaImported?: (msg: MediaImportedMessage) => void;
+  onHistoryList?: (msg: HistoryListMessage) => void;
+  onHistoryRestore?: (msg: HistoryRestoreMessage) => void;
   onFrame: (frame: DecodedFrame) => void;
   onConnectionChange: (status: ConnectionStatus, detail?: string) => void;
   onError: (message: string) => void;
@@ -158,7 +164,10 @@ export class PreviewWsClient {
             | HitTestResultMessage
             | AnnotationSnapshotSavedMessage
             | DraftReloadedMessage
-            | ReloadErrorMessage;
+            | ReloadErrorMessage
+            | MediaImportedMessage
+            | HistoryListMessage
+            | HistoryRestoreMessage;
           if (parsed && parsed.type === 'state') {
             this.callbacks.onState(parsed);
           } else if (parsed && parsed.type === 'review_notes') {
@@ -189,6 +198,17 @@ export class PreviewWsClient {
             this.callbacks.onDraftReloaded?.(parsed);
           } else if (parsed && parsed.type === 'reload_error') {
             this.callbacks.onReloadError?.(parsed);
+          } else if (parsed && parsed.type === 'media_imported') {
+            this.callbacks.onMediaImported?.(parsed);
+          } else if (parsed && parsed.type === 'history_list') {
+            this.callbacks.onHistoryList?.(parsed);
+          } else if (
+            parsed &&
+            (parsed.type === 'history_undo' ||
+              parsed.type === 'history_redo' ||
+              parsed.type === 'history_restore')
+          ) {
+            this.callbacks.onHistoryRestore?.(parsed);
           }
         } catch {
           // Ignore malformed JSON messages.

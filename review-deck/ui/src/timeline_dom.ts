@@ -146,10 +146,7 @@ export function isCompactTrack(track: TimelineTrackItem): boolean {
     track.clips.length > 0 &&
     track.clips.every(
       (c) =>
-        c.type === 'text' ||
-        c.type === 'adjustment' ||
-        c.type === 'effect' ||
-        c.type === 'graphic',
+        c.type === 'text' || c.type === 'adjustment' || c.type === 'effect' || c.type === 'graphic',
     )
   );
 }
@@ -630,6 +627,11 @@ export function extractTimelineTarget(
   if (!el) return null;
   const fxEl = el.closest<HTMLElement>('.tl-fx-chip');
   if (fxEl) {
+    const parentClip = fxEl.closest<HTMLElement>('.tl-clip');
+    const startMs =
+      parentClip?.dataset.startMs !== undefined ? Number(parentClip.dataset.startMs) : undefined;
+    const endMs =
+      parentClip?.dataset.endMs !== undefined ? Number(parentClip.dataset.endMs) : undefined;
     return {
       el: fxEl,
       target: {
@@ -638,6 +640,8 @@ export function extractTimelineTarget(
         clipId: fxEl.dataset.clipId || undefined,
         effectId: fxEl.dataset.effectId || undefined,
         label: fxEl.dataset.label ?? fxEl.textContent ?? 'effect',
+        ...(Number.isFinite(startMs) ? { startMs } : {}),
+        ...(Number.isFinite(endMs) ? { endMs } : {}),
       },
     };
   }

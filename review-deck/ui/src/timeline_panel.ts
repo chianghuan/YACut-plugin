@@ -538,7 +538,12 @@ export class TimelinePanelController {
         // Ignore if capture unsupported.
       }
       const { clampedX } = this.clampScrubClientX(ev.clientX);
-      this.clock.beginScrub(this.clientXToPtsNs(clampedX));
+      // Only move the playhead immediately on pointerdown for ruler / blank space.
+      // Clicking a timeline object (clip / FX chip / transition) keeps the playhead
+      // stationary unless the user drags past the scrub threshold.
+      if (!this.downTarget) {
+        this.clock.beginScrub(this.clientXToPtsNs(clampedX));
+      }
     });
 
     this.deps.contentEl.addEventListener('pointermove', (ev: PointerEvent) => {
@@ -547,6 +552,10 @@ export class TimelinePanelController {
       if (!this.scrubStarted) {
         if (Math.hypot(ev.clientX - this.downClientX, ev.clientY - this.downClientY) < 5) return;
         this.scrubStarted = true;
+        if (this.downTarget) {
+          const { clampedX: startX } = this.clampScrubClientX(ev.clientX);
+          this.clock.beginScrub(this.clientXToPtsNs(startX));
+        }
         this.deps.onScrubBegin();
       }
       const { clampedX, overshoot } = this.clampScrubClientX(ev.clientX);
@@ -565,6 +574,7 @@ export class TimelinePanelController {
       const wasDrag = this.scrubStarted;
       const clickedTarget = this.downTarget;
       const clickedEl = this.downElement;
+      const isCancel = ev.type === 'pointercancel';
       this.scrubbing = false;
       this.scrubStarted = false;
       this.downTarget = null;
@@ -584,14 +594,25 @@ export class TimelinePanelController {
         // Ignore.
       }
       const { clampedX } = this.clampScrubClientX(ev.clientX);
-      const ptsNs = this.clientXToPtsNs(clampedX);
-      this.clock.endScrub(ptsNs, !clickedTarget, 1000);
+      let ptsNs = this.clientXToPtsNs(clampedX);
 
       if (wasDrag) {
+        this.clock.endScrub(ptsNs, true, 1000);
         this.deps.onScrubEnd(ptsNs);
-      } else {
-        this.deps.onSeekTo(ptsNs);
-        if (clickedTarget && this.deps.onSelectObjectForNote) {
+      } else if (clickedTarget) {
+        // Pure click on a timeline object: do not move playhead; open note composer on pointerup.
+        if (!isCancel && this.deps.onSelectObjectForNote) {
+          if (
+            typeof clickedTarget.startMs === 'number' &&
+            typeof clickedTarget.endMs === 'number' &&
+            clickedTarget.endMs > clickedTarget.startMs
+          ) {
+            const minNs = clickedTarget.startMs * 1e6;
+            const maxNs = Math.max(minNs, clickedTarget.endMs * 1e6 - 1e6);
+            if (ptsNs < minNs || ptsNs > maxNs) {
+              ptsNs = Math.round((minNs + maxNs) * 0.5);
+            }
+          }
           let anchorClientX = ev.clientX;
           if (clickedEl) {
             const elRect = clickedEl.getBoundingClientRect();
@@ -606,11 +627,12 @@ export class TimelinePanelController {
             }
           }
           this.deps.onSelectObjectForNote(clickedTarget, ptsNs, anchorClientX);
+        }
+      } else {
+        this.clock.endScrub(ptsNs, true, 1000);
+        if (!isCancel) {
+          this.deps.onSeekTo(ptsNs);
           this.clearSelection();
-          if (clickedEl) {
-            clickedEl.classList.add('is-selected');
-            this.selectedEl = clickedEl;
-          }
         }
       }
     };
@@ -624,7 +646,8 @@ export class TimelinePanelController {
       if (matteChipEl !== this.hoveredMatteChipEl) {
         this.setHoveredMatteChip(matteChipEl);
       }
-      const clipEl = target?.closest<HTMLElement>('.tl-clip') ?? null;
+      const overChip = Boolean(target?.closest('.tl-fx-chip, .tl-matte-chip'));
+      const clipEl = overChip ? null : (target?.closest<HTMLElement>('.tl-clip') ?? null);
       const clip = clipEl ? this.extractHoveredClip(clipEl) : null;
       const nextKey = clip ? `${clip.trackId}\0${clip.clipId}` : null;
       if (nextKey !== this.hoveredClipKey) {
@@ -724,9 +747,7 @@ export class TimelinePanelController {
     let sourceLine = '';
     if (info.effect) {
       if (isZh) {
-        sourceLine = info.port
-          ? `特效 ${info.effect} · 端口 ${info.port}`
-          : `特效 ${info.effect}`;
+        sourceLine = info.port ? `特效 ${info.effect} · 端口 ${info.port}` : `特效 ${info.effect}`;
       } else {
         sourceLine = info.port
           ? `Effect ${info.effect} · port ${info.port}`
@@ -935,8 +956,7 @@ export class TimelinePanelController {
 
     const anchorX =
       typeof anchorViewportX === 'number' ? anchorViewportX : this.getTrackViewportWidth() * 0.5;
-    const anchorTimeSec =
-      Math.max(0, this.bodyEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
+    const anchorTimeSec = Math.max(0, this.bodyEl.scrollLeft + anchorX - TIMELINE_PAD_X) / oldPps;
 
     this.pxPerSec = nextPps;
     this.syncLayout(false, false);

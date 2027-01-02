@@ -3,6 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -13,5 +14,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["ui/src/**/*.ts", "mcp/**/*.ts", "vite.config.ts"]
+  "include": ["ui/src/**/*.ts", "ui/src/**/*.tsx", "mcp/**/*.ts", "vite.config.ts"]
 }
