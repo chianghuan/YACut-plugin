@@ -123,7 +123,7 @@ YACut-plugin/
 ## YACut Review Deck (Live Preview & Annotation Loop)
 
 <p>
-  <img alt="YACut Review Deck" src="assets/review-deck-screenshot.jpg" width="760">
+  <img alt="YACut Review Deck — Agent Session &amp; Review Deck" src="assets/review-deck-screenshot.png" width="760">
 </p>
 
 This plugin ships a unified **YACut Review Deck** powered by the local `yacut` engine (`yacut preview` + `yacut preview-server`):

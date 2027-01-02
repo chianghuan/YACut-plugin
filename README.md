@@ -122,7 +122,7 @@ YACut-plugin/
 ## YACut Review Deck（本地审片台与批注闭环）
 
 <p>
-  <img alt="YACut Review Deck" src="assets/review-deck-screenshot.jpg" width="760">
+  <img alt="YACut Review Deck — Agent Session &amp; Review Deck" src="assets/review-deck-screenshot.png" width="760">
 </p>
 
 本插件内置由本地 `yacut` 引擎驱动的 **YACut Review Deck**（`yacut preview` + `yacut preview-server`）：
