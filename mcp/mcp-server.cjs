@@ -21302,7 +21302,7 @@ var DaemonManager = class {
       });
     });
   }
-  async loadDraft(draftPath, resourceRoot) {
+  async loadDraft(draftPath, resourceRoot, note) {
     const conn = await this.ensureRunning();
     this.lastDraftPath = draftPath;
     this.lastResourceRoot = resourceRoot;
@@ -21312,6 +21312,9 @@ var DaemonManager = class {
     };
     if (resourceRoot) {
       cmd.resource_root = resourceRoot;
+    }
+    if (note) {
+      cmd.note = note;
     }
     let state = null;
     try {
@@ -21517,6 +21520,10 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         resource_root: {
           type: "string",
           description: "Optional resource root directory for resolving relative media paths in draft.json."
+        },
+        note: {
+          type: "string",
+          description: 'Optional ~10-char edit summary saved into draft snapshot history (e.g. "\u8C03\u97F3\u91CF\u4E0E\u6DE1\u51FA" or "Trim intro").'
         }
       },
       additionalProperties: false
@@ -21606,6 +21613,10 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             resource_root: {
               type: "string",
               description: "Optional resource root directory."
+            },
+            note: {
+              type: "string",
+              description: "Optional ~10-char edit summary saved into draft snapshot history."
             }
           },
           required: ["draft_path"],
@@ -21641,10 +21652,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (name === "open_preview") {
     const draftPath = typeof args.draft_path === "string" && args.draft_path.trim() ? args.draft_path.trim() : void 0;
     const resourceRoot = typeof args.resource_root === "string" && args.resource_root.trim() ? args.resource_root.trim() : void 0;
+    const note = typeof args.note === "string" && args.note.trim() ? args.note.trim() : void 0;
     const mode = getHostMode();
     const hostHint = mode === "workbuddy" ? " Open previewUrl in WorkBuddy's right results pane via present_files([previewUrl])." : mode === "doubao" ? " Share or open previewUrl in the browser to use YACut Review Deck." : "";
     if (draftPath) {
-      const { connection: connection2, state } = await daemon.loadDraft(draftPath, resourceRoot);
+      const { connection: connection2, state } = await daemon.loadDraft(draftPath, resourceRoot, note);
       const summary = state?.error ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection2.previewUrl}${hostHint}` : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection2.previewUrl}${hostHint}`;
       return {
         content: [{ type: "text", text: summary }],
@@ -21760,13 +21772,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (name === "load_draft") {
     const draftPath = typeof args.draft_path === "string" ? args.draft_path.trim() : "";
     const resourceRoot = typeof args.resource_root === "string" && args.resource_root.trim() ? args.resource_root.trim() : void 0;
+    const note = typeof args.note === "string" && args.note.trim() ? args.note.trim() : void 0;
     if (!draftPath) {
       return {
         isError: true,
         content: [{ type: "text", text: "Missing required argument: draft_path" }]
       };
     }
-    const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot);
+    const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot, note);
     return {
       content: [
         {

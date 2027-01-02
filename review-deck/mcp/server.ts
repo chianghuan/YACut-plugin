@@ -136,6 +136,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           description:
             'Optional resource root directory for resolving relative media paths in draft.json.',
         },
+        note: {
+          type: 'string',
+          description:
+            'Optional ~10-char edit summary saved into draft snapshot history (e.g. "调音量与淡出" or "Trim intro").',
+        },
       },
       additionalProperties: false,
     },
@@ -238,6 +243,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               type: 'string',
               description: 'Optional resource root directory.',
             },
+            note: {
+              type: 'string',
+              description:
+                'Optional ~10-char edit summary saved into draft snapshot history.',
+            },
           },
           required: ['draft_path'],
           additionalProperties: false,
@@ -280,6 +290,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       typeof args.resource_root === 'string' && args.resource_root.trim()
         ? args.resource_root.trim()
         : undefined;
+    const note =
+      typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
     const mode = getHostMode();
     const hostHint =
       mode === 'workbuddy'
@@ -289,7 +301,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           : '';
 
     if (draftPath) {
-      const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot);
+      const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot, note);
       const summary = state?.error
         ? `Opened YACut Preview for "${draftPath}" (warning: ${state.error}). Local preview URL: ${connection.previewUrl}${hostHint}`
         : `Opened YACut Preview and loaded "${draftPath}". Local preview URL: ${connection.previewUrl}${hostHint}`;
@@ -432,6 +444,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       typeof args.resource_root === 'string' && args.resource_root.trim()
         ? args.resource_root.trim()
         : undefined;
+    const note =
+      typeof args.note === 'string' && args.note.trim() ? args.note.trim() : undefined;
     if (!draftPath) {
       return {
         isError: true,
@@ -439,7 +453,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       };
     }
 
-    const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot);
+    const { connection, state } = await daemon.loadDraft(draftPath, resourceRoot, note);
     return {
       content: [
         {

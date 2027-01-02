@@ -56,7 +56,7 @@ Composited bottom-to-top in array order (or by `clip.layer`).
 | `id`, `type` | All (req) | `video`: `"video"\|"image"\|"text"\|"graphic"\|"adjustment"` · `audio`: `"audio"` · `subtitle`: `"text"` |
 | `asset` | `video`/`audio`/`image`/`graphic` | Key in `assets{}` (`graphic`: `.svg`, `.lot`/`.json`, bare effect dir / `.yafx` with `"kind": "generator"`, or `package_id`; omit on `text`/`adjustment`) |
 | `layer` | track index (`0` audio) | Compositing z-order (`uint32`) |
-| `timeline` | All (req) | `{ "start": int >= 0, "end": int > start }` — half-open `[start, end)` **timeline ms** |
+| `timeline` | All (req) | `{ "start": int >= 0, "end": int > start \| "auto" }` — half-open `[start, end)` **timeline ms**. `"end": "auto"` is supported on `graphic`/`image`/`adjustment`/`text` clips (auto-fits the max `end` of fixed-duration content tracks, defaulting to `10000` ms when empty, and recalculates on every draft update; rejected on `video`/`audio` clips). |
 | `source` | `video`/`audio` (opt `graphic`) | `{ "in": int >= 0 }` — **omit `source.out`** (auto-derived `in + (end - start) * speed`; omit on `image`/`text`/`adjustment`) |
 | `speed` / `reversed` / `preserve_pitch` | `1.0` / `false` / `true` | `speed > 0` (recommended `[0.25, 4.0]`); WSOLA pitch preservation |
 | `has_audio` | `true` (`video` only) | Set `false` to mute embedded audio (`graphic` is always mute) |

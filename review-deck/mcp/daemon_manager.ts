@@ -288,6 +288,7 @@ export class DaemonManager {
   public async loadDraft(
     draftPath: string,
     resourceRoot?: string,
+    note?: string,
   ): Promise<{ connection: DaemonConnection; state: PreviewStateResponse | null }> {
     const conn = await this.ensureRunning();
     this.lastDraftPath = draftPath;
@@ -299,6 +300,9 @@ export class DaemonManager {
     };
     if (resourceRoot) {
       cmd.resource_root = resourceRoot;
+    }
+    if (note) {
+      cmd.note = note;
     }
 
     let state: PreviewStateResponse | null = null;
