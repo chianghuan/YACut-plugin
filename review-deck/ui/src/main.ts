@@ -7,6 +7,7 @@ import './styles/overlays.css';
 import './styles/popovers.css';
 import './styles/export_popover.css';
 import './styles/draft_viewer.css';
+import './styles/empty_state.css';
 import { AgentStatusBar } from './agent_status';
 import { CanvasRenderer } from './canvas_renderer';
 import {
@@ -15,8 +16,9 @@ import {
 } from './canvas_tools';
 import { PreviewControls } from './controls';
 import { DraftViewerModal } from './draft_viewer';
+import { EmptyStateController } from './empty_state';
 import { ExportPopoverController } from './export_popover';
-import { HostBridge } from './host_bridge';
+import { HostBridge, saveManualSessionConnection } from './host_bridge';
 import { HoverBoundsOverlayController } from './hover_bounds_overlay';
 import {
   getLocale,
@@ -108,13 +110,27 @@ function bootstrap(): void {
         autoRewindSent = true;
         wsClient.send({ type: 'seek', pts_ns: 0 });
       }
+      const hasPlayableDraft = state.loaded && (state.duration_ns || 0) > 0;
+      if (switchDraftBtn) {
+        switchDraftBtn.hidden = !hasPlayableDraft;
+      }
       controls.applyState(state);
+      if (emptyState.isSwitcherOpen && hasPlayableDraft) {
+        requireEl('empty-state').hidden = false;
+      }
       previewSettings.applyState(state);
       canvasTools.applyState(state);
       safeAreaOverlay.applyState(state);
-      exportPopover.setLoaded(state.loaded);
-      draftViewer.setLoaded(state.loaded, state.draft_path);
-      timelinePanel.setLoaded(state.loaded);
+      exportPopover.setLoaded(hasPlayableDraft);
+      emptyState.setLoaded(
+        state.loaded,
+        state.draft_path,
+        state.error,
+        state.duration_ns,
+        state.resource_root,
+      );
+      draftViewer.setLoaded(hasPlayableDraft, state.draft_path);
+      timelinePanel.setLoaded(hasPlayableDraft);
       stickyNotes.syncTimeline();
       if (!state.loaded) {
         controls.setReloadError(null);
@@ -172,6 +188,17 @@ function bootstrap(): void {
     onBrowseSavePathResult: (res) => {
       exportPopover.applyBrowseSavePathResult(res.path, res.cancelled);
     },
+    onBrowseOpenPathResult: (res) => {
+      emptyState.applyBrowseOpenPathResult(res.path, res.cancelled);
+    },
+    onBrowseOpenFolderResult: (res) => {
+      emptyState.applyBrowseOpenFolderResult(
+        res.path,
+        res.cancelled,
+        res.has_draft_json,
+        res.draft_path,
+      );
+    },
     onDraftJson: (res) => {
       draftViewer.applyDraftJson(res);
       timelinePanel.applyDraftJson(res);
@@ -201,10 +228,15 @@ function bootstrap(): void {
     },
     onConnectionChange: (status, detail) => {
       controls.setConnectionStatus(status, detail);
+      emptyState.setConnectionStatus(status);
       if (status === 'disconnected') {
         agentStatus.reset();
         controls.setReloadError(null);
         hoverBounds.clearCache();
+      }
+      if (status === 'connected' && pendingManualConn) {
+        saveManualSessionConnection(pendingManualConn.wsUrl, pendingManualConn.token);
+        pendingManualConn = null;
       }
       if (status === 'connected' && pendingDraftToLoad) {
         const req = pendingDraftToLoad;
@@ -245,7 +277,73 @@ function bootstrap(): void {
 
   const bridge = new HostBridge({
     onConnectionInfo: handleConnectionInfo,
+    onNoServerTarget: () => {
+      controls.setConnectionStatus('disconnected');
+      emptyState.setConnectionStatus('disconnected');
+    },
     onError: (msg) => controls.setError(msg),
+  });
+
+  let pendingManualConn: { wsUrl: string; token?: string } | null = null;
+
+  const emptyState = new EmptyStateController({
+    rootEl: requireEl('empty-state'),
+    appShellEl: requireEl('app'),
+    isMcpHost: () => bridge.isMcpHost(),
+    hasRetryTarget: () => bridge.hasRetryTarget(),
+    onLoadPath: (draftPath, resourceRoot) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({
+          type: 'load',
+          draft_path: draftPath,
+          ...(resourceRoot ? { resource_root: resourceRoot } : {}),
+        });
+      } else {
+        pendingDraftToLoad = { draftPath, resourceRoot };
+      }
+    },
+    onUnloadWorkspace: () => {
+      if (wsClient.isOpen()) {
+        wsClient.send({ type: 'unload' });
+      }
+    },
+    onBrowseOpenPath: (initialPath) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({
+          type: 'browse_open_path',
+          ...(initialPath ? { initial_path: initialPath } : {}),
+        });
+      }
+    },
+    onBrowseOpenFolder: (initialPath) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({
+          type: 'browse_open_folder',
+          ...(initialPath ? { initial_path: initialPath } : {}),
+        });
+      }
+    },
+    onWorkspaceAddMedia: (workspaceDir) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({ type: 'workspace_add_media', workspace_dir: workspaceDir });
+      }
+    },
+    onWorkspaceCreateBlankDraft: (workspaceDir) => {
+      if (wsClient.isOpen()) {
+        wsClient.send({ type: 'workspace_create_blank_draft', workspace_dir: workspaceDir });
+      }
+    },
+    onReconnect: () => {
+      controls.setConnectionStatus('connecting');
+      emptyState.setConnectionStatus('connecting');
+      void bridge.refreshConnection();
+    },
+    onManualConnect: (wsUrl, token) => {
+      pendingManualConn = { wsUrl, token };
+      controls.setConnectionStatus('connecting');
+      emptyState.setConnectionStatus('connecting');
+      wsClient.connect(wsUrl, token);
+    },
   });
 
   const stickyNotes = new StickyNotesController({
@@ -468,6 +566,18 @@ function bootstrap(): void {
     },
   });
 
+  const switchDraftBtn = document.getElementById('switch-draft-btn') as HTMLButtonElement | null;
+  if (switchDraftBtn) {
+    switchDraftBtn.addEventListener('click', () => {
+      emptyState.toggleSwitcher();
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && emptyState.isSwitcherOpen) {
+      emptyState.closeSwitcher();
+    }
+  });
+
   const langSelect = document.getElementById('lang-select') as HTMLSelectElement | null;
   if (langSelect) {
     langSelect.innerHTML = SUPPORTED_LOCALES.map(
@@ -486,14 +596,17 @@ function bootstrap(): void {
       langSelect.value = loc;
       langSelect.title = m.langToggleTitle;
     }
-    const emptyTitle = document.querySelector('#empty-state .empty-title');
-    if (emptyTitle) emptyTitle.textContent = m.emptyTitle;
-    const emptySubtitle = document.querySelector('#empty-state .empty-subtitle');
-    if (emptySubtitle) emptySubtitle.innerHTML = m.emptySubtitle;
-    const emptyInput = document.getElementById('empty-path-input') as HTMLInputElement | null;
-    if (emptyInput) emptyInput.placeholder = m.emptyPlaceholder;
-    const emptyBtn = document.getElementById('empty-load-btn');
-    if (emptyBtn) emptyBtn.textContent = m.loadBtn;
+    if (switchDraftBtn) {
+      const tip =
+        loc === 'zh-CN'
+          ? '重新打开草稿 / 切换工作区'
+          : loc === 'zh-TW'
+            ? '重新開啟草稿 / 切換工作區'
+            : 'Open Another Draft / Switch Workspace';
+      switchDraftBtn.title = tip;
+      switchDraftBtn.setAttribute('aria-label', tip);
+    }
+    emptyState.refreshLocale();
 
     controls.refreshLocale();
     previewSettings.refreshLocale();

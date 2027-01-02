@@ -57,6 +57,20 @@ export interface BrowseSavePathResultMessage {
   path: string;
 }
 
+export interface BrowseOpenPathResultMessage {
+  type: 'browse_open_path_result';
+  cancelled: boolean;
+  path: string;
+}
+
+export interface BrowseOpenFolderResultMessage {
+  type: 'browse_open_folder_result';
+  cancelled: boolean;
+  path: string;
+  has_draft_json: boolean;
+  draft_path: string;
+}
+
 export interface DraftJsonMessage {
   type: 'draft_json';
   draft_path: string;
@@ -201,6 +215,7 @@ export interface DecodedFrame {
 
 export type ClientCommand =
   | { type: 'load'; draft_path: string; resource_root?: string }
+  | { type: 'unload' }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; pts_ns: number }
@@ -229,6 +244,10 @@ export type ClientCommand =
     }
   | { type: 'cancel_export' }
   | { type: 'browse_save_path'; default_path?: string; format?: string }
+  | { type: 'browse_open_path'; initial_path?: string }
+  | { type: 'browse_open_folder'; initial_path?: string }
+  | { type: 'workspace_add_media'; workspace_dir?: string }
+  | { type: 'workspace_create_blank_draft'; workspace_dir?: string }
   | { type: 'get_draft_json' }
   | { type: 'get_clip_bounds'; req_id: number; track_id: string; clip_id: string; pts_ns: number }
   | { type: 'hit_test'; req_id: number; pts_ns: number; x: number; y: number }

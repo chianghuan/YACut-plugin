@@ -309,9 +309,9 @@ export class PreviewControls {
   public applyState(state: PreviewStateMessage): void {
     const prevLoaded = this.loaded;
     const prevDraftPath = this.lastDraftPath;
-    this.loaded = state.loaded;
-    this.playbackState = state.state;
     this.durationNs = Math.max(0, state.duration_ns || 0);
+    this.loaded = state.loaded && this.durationNs > 0;
+    this.playbackState = state.state;
     this.volume =
       typeof state.volume === 'number' ? Math.min(1, Math.max(0, state.volume)) : this.volume;
     this.muted = Boolean(state.muted);
@@ -319,18 +319,16 @@ export class PreviewControls {
       this.speed = Math.min(4, Math.max(0.25, state.speed));
     }
 
-    const nextDraftPath = state.loaded && state.draft_path ? state.draft_path : '';
+    const nextDraftPath = this.loaded && state.draft_path ? state.draft_path : '';
     this.lastDraftPath = nextDraftPath;
     if (this.loaded !== prevLoaded || nextDraftPath !== prevDraftPath) {
       this.renderDraftBadge();
     }
 
-    this.emptyState.hidden = state.loaded;
-    if (state.error) {
-      this.setError(state.error);
-    } else {
-      this.setError(null);
-    }
+    this.emptyState.hidden = this.loaded;
+    const displayError =
+      state.error && state.error !== 'No draft loaded' && this.loaded ? state.error : null;
+    this.setError(displayError);
 
     this.updateEnabledState();
     this.renderPlayButton();

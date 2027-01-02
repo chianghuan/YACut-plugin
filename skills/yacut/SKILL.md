@@ -82,8 +82,8 @@ Use `video-inspect.md` and `audio-inspect.md` (do not poll transition boundary f
 
 ### Step 7 — YACut Review Deck Delivery *(Default Stopping Point — Do NOT Auto-Export)*
 
-Once Step 5 & Step 6 pass, **open or refresh YACut Review Deck and STOP**—never run `yacut export` unless explicitly asked.
-- **Load only in Step 7**: **[references/review-deck.md](references/review-deck.md)** for host delivery (`open_preview` MCP vs. `yacut preview open --static-html <SKILL_DIR>/assets/preview.html`, `state.loaded` check) and the review-note feedback loop (`x = normX - 0.5, y = normY - 0.5`, patch → validate → reload → clear).
+Once Step 5 & Step 6 pass—or whenever the user asks to `open preview` / `open review deck` / `open plugin` (「打开预览 / 打开审片台 / 打开插件」, even with no draft yet)—**start/refresh YACut Review Deck, echo the full `preview_url` (with port and `?token=...`) verbatim in your reply, and STOP**—never run `yacut export` unless explicitly asked.
+- **Load only in Step 7**: **[references/review-deck.md](references/review-deck.md)** for host delivery (`open_preview` MCP vs. `yacut preview open [<draft.json>] --static-html <SKILL_DIR>/assets/preview.html`, empty-launch support, `state.loaded` check) and the review-note feedback loop (`x = normX - 0.5, y = normY - 0.5`, patch → validate → reload → clear).
 
 ### Step 8 — Explicit-Only Final Export (`yacut export`)
 

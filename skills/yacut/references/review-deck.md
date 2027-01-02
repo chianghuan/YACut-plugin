@@ -6,20 +6,23 @@ Once `draft.json` passes `yacut validate` and Step 6 self-checks, **open or refr
 
 ## 1. Opening & Reloading Review Deck (By Host)
 
+Whenever the user asks to **`open preview` / `open review deck` / `open plugin`** (「打开预览 / 打开审片台 / 打开插件」)—whether or not a draft exists yet—immediately launch or reuse the local `preview-server` and **always echo the full `preview_url` (including port and `?token=...`) verbatim in your reply** (never omit or redact it; no need to print a bare `token` separately) so the user can open Review Deck or paste the URL into an already-open tab to reconnect.
+
 ### Antigravity (`aux_pane` MCP App — when `open_preview` MCP tool is available)
-- Call `open_preview(draft_path, resource_root)` to focus and hot-reload the right-side **YACut Review Deck** pane.
+- Call `open_preview(draft_path?, resource_root?)` (both arguments optional—omitting them launches an empty server ready for interactive loading) to focus and hot-reload the right-side **YACut Review Deck** pane, and include the returned `Local preview URL` (with `?token=...`) in your response.
 
 ### Pure CLI Clients (WorkBuddy, Doubao Office, Claude Code, Cursor, Codex, Gemini CLI, OpenClaw, Trae, Windsurf, Copilot, Cline, Roo Code)
-- Pass `--static-html <SKILL_DIR>/assets/preview.html` (where `<SKILL_DIR>` is the directory containing `SKILL.md`) so the Review Deck Web UI resolves reliably regardless of install path. `open` also accepts a standalone media file `<draft.json|media>`, `--cpu` for software-renderer fallback, `--port <N>`, and `--idle-timeout-sec <N>`:
+- Pass `--static-html <SKILL_DIR>/assets/preview.html` (where `<SKILL_DIR>` is the directory containing `SKILL.md`) so the Review Deck Web UI resolves reliably regardless of install path. `<draft.json|media>` is optional (omitting it launches an empty `preview-server` ready to connect); also supports `--cpu`, `--port <N>`, and `--idle-timeout-sec <N>`:
   ```bash
-  yacut preview open <draft.json> --resource-root <dir> --static-html <SKILL_DIR>/assets/preview.html --json
+  yacut preview open [<draft.json>] [--resource-root <dir>] --static-html <SKILL_DIR>/assets/preview.html --json
   ```
-- **Verify load state**: Top-level `"ok": true` only confirms the daemon responded—always verify `state.loaded == true` and absence of `state.error` in the JSON output.
+- **Verify load state**: Top-level `"ok": true` only confirms the daemon responded—when opening a draft/media file, always verify `state.loaded == true` and absence of `state.error` in the JSON output.
   - `yacut preview status --json` — inspect daemon state.
   - `yacut preview stop --json` — shut down the preview daemon.
 - **Surface `preview_url` by host**:
-  - **WorkBuddy**: call `present_files([preview_url])` (do **not** pass `--open-browser`).
-  - **Doubao Office**: open `preview_url` in the preview panel or present as a clickable link.
+  - **All hosts (mandatory)**: Always print the full `preview_url` (containing port and `?token=...`) verbatim in your reply.
+  - **WorkBuddy**: also call `present_files([preview_url])` (do **not** pass `--open-browser`).
+  - **Doubao Office**: also open `preview_url` in the preview panel or present as a clickable link.
   - **Terminal-only agents**: add `--open-browser` on initial open, omitting `--open-browser` on subsequent hot-reloads (`reused: true`).
 
 ---

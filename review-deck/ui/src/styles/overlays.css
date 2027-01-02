@@ -207,17 +207,11 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: rgba(180, 83, 9, 0.22);
-  color: #fde68a;
-  border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-bottom: 1px solid var(--warn-border);
   font-size: 12px;
   flex-shrink: 0;
-}
-
-:root[data-theme="light"] .reload-error-banner {
-  background: rgba(245, 158, 11, 0.14);
-  color: #92400e;
-  border-bottom-color: rgba(217, 119, 6, 0.4);
 }
 
 .reload-error-banner[hidden] {
@@ -229,8 +223,9 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(245, 158, 11, 0.24);
-  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: var(--warn-badge-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;

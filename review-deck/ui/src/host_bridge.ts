@@ -3,6 +3,7 @@ import type { PreviewConnectionInfo } from './protocol';
 
 export interface HostBridgeCallbacks {
   onConnectionInfo: (info: PreviewConnectionInfo) => void;
+  onNoServerTarget?: () => void;
   onError: (message: string) => void;
 }
 
@@ -27,22 +28,61 @@ function extractConnectionInfo(payload: unknown): PreviewConnectionInfo | null {
   };
 }
 
-function getStandaloneConnectionInfo(): PreviewConnectionInfo {
+const MANUAL_CONN_SESSION_KEY = 'yacut.reviewDeck.manualConn.v1';
+
+export function saveManualSessionConnection(wsUrl: string, token?: string): void {
+  try {
+    window.sessionStorage.setItem(
+      MANUAL_CONN_SESSION_KEY,
+      JSON.stringify({ wsUrl, ...(token ? { token } : {}) }),
+    );
+  } catch {
+    // Ignore sessionStorage restriction errors.
+  }
+}
+
+function readManualSessionConnection(): PreviewConnectionInfo | null {
+  try {
+    const raw = window.sessionStorage.getItem(MANUAL_CONN_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const wsUrl = typeof parsed.wsUrl === 'string' ? parsed.wsUrl.trim() : '';
+    if (!wsUrl) return null;
+    const token = typeof parsed.token === 'string' ? parsed.token : undefined;
+    return { wsUrl, token };
+  } catch {
+    return null;
+  }
+}
+
+function getStandaloneConnectionInfo(): PreviewConnectionInfo | null {
   const params = new URLSearchParams(window.location.search);
   const wsParam = params.get('ws');
   const token = params.get('token') ?? undefined;
   const draftPath = params.get('draft') ?? undefined;
   const resourceRoot = params.get('resource_root') ?? undefined;
 
-  let wsUrl: string;
+  // URL query params always take precedence over saved per-tab sessionStorage.
   if (wsParam) {
-    wsUrl = wsParam;
-  } else {
+    return { wsUrl: wsParam, token, draftPath, resourceRoot };
+  }
+  if (
+    (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+    window.location.host
+  ) {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    wsUrl = `${protocol}//${window.location.host}/ws`;
+    const baseWsUrl = `${protocol}//${window.location.host}/ws`;
+    if (token) {
+      return { wsUrl: baseWsUrl, token, draftPath, resourceRoot };
+    }
+    const saved = readManualSessionConnection();
+    if (saved) {
+      return { ...saved, draftPath, resourceRoot };
+    }
+    return { wsUrl: baseWsUrl, draftPath, resourceRoot };
   }
 
-  return { wsUrl, token, draftPath, resourceRoot };
+  return readManualSessionConnection();
 }
 
 function hasDirectConnectionParams(): boolean {
@@ -76,7 +116,12 @@ export class HostBridge {
 
   public async init(): Promise<void> {
     if (!isLikelyMcpIframe()) {
-      this.callbacks.onConnectionInfo(getStandaloneConnectionInfo());
+      const standalone = getStandaloneConnectionInfo();
+      if (standalone) {
+        this.callbacks.onConnectionInfo(standalone);
+      } else {
+        this.callbacks.onNoServerTarget?.();
+      }
       return;
     }
 
@@ -136,7 +181,12 @@ export class HostBridge {
     } catch {
       // Fallback to standalone mode if framed outside an MCP Apps host.
       this.app = null;
-      this.callbacks.onConnectionInfo(getStandaloneConnectionInfo());
+      const standalone = getStandaloneConnectionInfo();
+      if (standalone) {
+        this.callbacks.onConnectionInfo(standalone);
+      } else {
+        this.callbacks.onNoServerTarget?.();
+      }
     }
   }
 
@@ -153,7 +203,12 @@ export class HostBridge {
 
   public async refreshConnection(): Promise<void> {
     if (!this.app) {
-      this.callbacks.onConnectionInfo(getStandaloneConnectionInfo());
+      const standalone = getStandaloneConnectionInfo();
+      if (standalone) {
+        this.callbacks.onConnectionInfo(standalone);
+      } else {
+        this.callbacks.onNoServerTarget?.();
+      }
       return;
     }
     try {
@@ -201,5 +256,13 @@ export class HostBridge {
 
   public get mcpApp(): App | null {
     return this.app;
+  }
+
+  public isMcpHost(): boolean {
+    return this.app !== null;
+  }
+
+  public hasRetryTarget(): boolean {
+    return this.app !== null || getStandaloneConnectionInfo() !== null;
   }
 }

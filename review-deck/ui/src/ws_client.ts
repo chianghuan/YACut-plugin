@@ -1,6 +1,8 @@
 import {
   type AgentStatusMessage,
   type AnnotationSnapshotSavedMessage,
+  type BrowseOpenFolderResultMessage,
+  type BrowseOpenPathResultMessage,
   type BrowseSavePathResultMessage,
   type ClientCommand,
   type ClipBoundsMessage,
@@ -27,6 +29,8 @@ export interface PreviewWsCallbacks {
   onExportStatus?: (msg: ExportStatusMessage) => void;
   onExportCapabilities?: (msg: ExportCapabilitiesMessage) => void;
   onBrowseSavePathResult?: (msg: BrowseSavePathResultMessage) => void;
+  onBrowseOpenPathResult?: (msg: BrowseOpenPathResultMessage) => void;
+  onBrowseOpenFolderResult?: (msg: BrowseOpenFolderResultMessage) => void;
   onDraftJson?: (msg: DraftJsonMessage) => void;
   onClipBounds?: (msg: ClipBoundsMessage) => void;
   onHitTestResult?: (msg: HitTestResultMessage) => void;
@@ -147,6 +151,8 @@ export class PreviewWsClient {
             | ExportStatusMessage
             | ExportCapabilitiesMessage
             | BrowseSavePathResultMessage
+            | BrowseOpenPathResultMessage
+            | BrowseOpenFolderResultMessage
             | DraftJsonMessage
             | ClipBoundsMessage
             | HitTestResultMessage
@@ -167,6 +173,10 @@ export class PreviewWsClient {
             this.callbacks.onExportCapabilities?.(parsed);
           } else if (parsed && parsed.type === 'browse_save_path_result') {
             this.callbacks.onBrowseSavePathResult?.(parsed);
+          } else if (parsed && parsed.type === 'browse_open_path_result') {
+            this.callbacks.onBrowseOpenPathResult?.(parsed);
+          } else if (parsed && parsed.type === 'browse_open_folder_result') {
+            this.callbacks.onBrowseOpenFolderResult?.(parsed);
           } else if (parsed && parsed.type === 'draft_json') {
             this.callbacks.onDraftJson?.(parsed);
           } else if (parsed && parsed.type === 'clip_bounds') {
